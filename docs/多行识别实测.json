@@ -1,0 +1,60 @@
+{
+  "pix2text": [
+    {
+      "box": [
+        41,
+        26,
+        262,
+        95
+      ],
+      "latex": "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 a c } } { 2 a } _ { \\tiny \\times }"
+    },
+    {
+      "box": [
+        34,
+        160,
+        270,
+        229
+      ],
+      "latex": "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 a f c } } { 2 a } _ { \\because }"
+    },
+    {
+      "box": [
+        35,
+        260,
+        269,
+        329
+      ],
+      "latex": "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 6 a c } } { 2 a } _ { \\tiny \\times }"
+    }
+  ],
+  "pix2tex": [
+    {
+      "box": [
+        41,
+        26,
+        262,
+        95
+      ],
+      "latex": "x={\\frac{-b\\pm{\\sqrt{b^{2}-4a c}}}{2a}}"
+    },
+    {
+      "box": [
+        34,
+        160,
+        270,
+        229
+      ],
+      "latex": "x={\\frac{-b\\pm{\\sqrt{b^{2}-4a f c}}}{2a}}"
+    },
+    {
+      "box": [
+        35,
+        260,
+        269,
+        329
+      ],
+      "latex": "x={\\frac{-b\\pm{\\sqrt{b^{2}-46a c}}}{2a}}"
+    }
+  ]
+}

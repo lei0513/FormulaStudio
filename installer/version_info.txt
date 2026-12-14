@@ -1,0 +1,8 @@
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(2,5,3,0),prodvers=(2,5,3,0),mask=0x3f,flags=0x0,OS=0x40004,fileType=0x1,subtype=0x0,date=(0,0)),
+  kids=[StringFileInfo([StringTable('080404b0',[
+    StringStruct('CompanyName','ZJL'),StringStruct('FileDescription','Formula Studio 独立公式编辑器'),
+    StringStruct('FileVersion','2.5.3.0'),StringStruct('InternalName','FormulaStudio'),
+    StringStruct('OriginalFilename','FormulaStudio.exe'),StringStruct('ProductName','Formula Studio'),
+    StringStruct('ProductVersion','2.5.3'),StringStruct('LegalCopyright','Author: ZJL; EMail: zjlchn@qq.com')
+  ])]),VarFileInfo([VarStruct('Translation',[2052,1200])])])

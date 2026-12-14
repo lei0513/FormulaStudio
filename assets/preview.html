@@ -1,0 +1,116 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><style>body{font-family:Segoe UI,sans-serif;background:white;color:#25334b;margin:30px}#formula{min-height:120px;display:flex;align-items:center;justify-content:center;font-size:26px}#error{color:#a82929}</style>
+<div id="formula"></div><p id="error" style="white-space:pre-wrap"></p>
+<style>mjx-assistive-mml{display:none!important}mjx-container[jax="SVG"]{display:block;text-align:center}</style>
+<script>window.MathJax={loader:{load:[]},tex:{macros:{placeholder:['\\square',1]},packages:{'[+]':['ams','noerrors'],'[-]':['noundefined']}},svg:{fontCache:'none'},startup:{typeset:false,ready(){
+const {CommandMap}=MathJax._.input.tex.SymbolMap;
+const {Configuration}=MathJax._.input.tex.Configuration;
+new CommandMap('formula-studio-sizes',{footnotesize:['SetSize',0.8]},MathJax._.input.tex.base.BaseMethods.default);
+Configuration.create('formula-studio-sizes',{handler:{macro:['formula-studio-sizes']}});
+if(Array.isArray(MathJax.config.tex.packages))MathJax.config.tex.packages.push('formula-studio-sizes');
+else MathJax.config.tex.packages['[+]'].push('formula-studio-sizes');
+MathJax.startup.defaultReady();
+}}};</script><script src="mathjax.js"></script>
+<script>
+let rendered=false;
+let renderQueue=Promise.resolve(),previewGeneration=0;
+window.previewStatus='';
+function enqueueRender(job){const result=renderQueue.then(job);renderQueue=result.catch(()=>{});return result;}
+window.exports={};
+window.symbolPaletteJobs={};
+async function renderSymbolPalette(formulas,key){
+ await MathJax.startup.promise;const results=[];
+ for(const tex of formulas){try{
+  const node=await MathJax.tex2svgPromise(tex,{display:false});
+  if(node.querySelector('[data-mjx-error]'))throw Error('invalid formula');
+  const svg=node.querySelector('svg').cloneNode(true);
+  const box=svg.getAttribute('viewBox').split(/\s+/).map(Number);
+  // MathJax stretches vertical delimiters inside nested SVG viewports, which
+  // QtSvg omits. Replace these rule glyphs with equivalent simple SVG rules.
+  for(const nested of [...svg.querySelectorAll('svg')]){
+   const code=nested.querySelector('path')?.getAttribute('data-c');
+   if(!['2223','2225','2016','7C'].includes(code))continue;
+   const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
+   const x=Number(nested.getAttribute('x')||0),y=Number(nested.getAttribute('y')||0),w=Number(nested.getAttribute('width')),h=Number(nested.getAttribute('height'));
+   const offsets=['2225','2016'].includes(code)?[-80,80]:[0];
+   for(const offset of offsets){const rect=document.createElementNS(ns,'rect');rect.setAttribute('x',x+w/2+offset-20);rect.setAttribute('y',y);rect.setAttribute('width',40);rect.setAttribute('height',h);g.appendChild(rect);}
+   nested.replaceWith(g);
+  }
+  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width',Math.max(1,box[2]/1000*24));svg.setAttribute('height',Math.max(1,box[3]/1000*24));svg.style.color='#17263e';
+  results.push({svg:new XMLSerializer().serializeToString(svg)});
+ }catch(e){results.push({error:e.message})}}
+ window.symbolPaletteJobs[key]=results;
+}
+function exportCurrent(value,kind,key){return enqueueRender(async()=>{try{await renderNow(value);if(!rendered)throw Error(document.getElementById('error').textContent||'当前公式渲染失败');let result=kind==='.png'?await exportPng():exportSvg();if(!result)throw Error('公式图片生成失败');window.exports[key]={value:result}}catch(e){window.exports[key]={error:e.message}}});}
+function uncomment(line){for(const match of line.matchAll(/\\(?:[a-zA-Z]+|.)|%/g))if(match[0]==='%')return line.slice(0,match.index);return line;}
+function splitEntries(value){
+ const blocks=[];let lines=[],depth=0,braces=0,fence=null,start=1;
+ const pairs={'$$':'$$','\\[':'\\]','\\(':'\\)','$':'$'};
+ const input=value.replace(/\r\n?/g,'\n').split('\n');
+ for(let index=0;index<input.length;index++){
+  // Newlines within an environment or an unfinished argument belong to that
+  // same formula. Top-level input lines each produce one preview row.
+  const code=uncomment(input[index]),stripped=code.trim();
+  if(!stripped&&!lines.length)continue;
+  const opening=!lines.length&&Object.hasOwn(pairs,stripped);
+  if(opening)fence=pairs[stripped];
+  const closing=!opening&&fence!==null&&stripped===fence;
+  if(!lines.length)start=index+1;
+  lines.push(code);
+  for(const match of code.matchAll(/\\(?:begin|end)\{[^{}]+\}|\\(?:[a-zA-Z]+|[\s\S])|[{}]/g)){
+   const token=match[0];
+   if(token.startsWith('\\begin'))depth++;
+   else if(token.startsWith('\\end'))depth--;
+   else if(token==='{')braces++;
+   else if(token==='}')braces--;
+  }
+  if(closing)fence=null;
+  if((depth===0&&braces===0&&fence===null||depth<0||braces<0)&&lines.length){blocks.push({text:lines.join('\n'),line:start});lines=[];depth=0;braces=0;}
+ }
+ if(lines.length)blocks.push({text:lines.join('\n'),line:start});
+ return blocks.map(entry=>({...entry,text:entry.text.trim().replace(/^\$\$([\s\S]*)\$\$$/,'$1').replace(/^\\\[([\s\S]*)\\\]$/,'$1').replace(/^\\\(([\s\S]*)\\\)$/,'$1').replace(/^\$([^$]*)\$$/,'$1').trim()})).filter(entry=>entry.text);
+}
+function splitFormulas(value){return splitEntries(value).map(entry=>entry.text);}
+function braceError(text){
+ let depth=0;const environments=[];
+ for(const match of text.matchAll(/\\(begin|end)\{([^{}]+)\}|\\(?:[a-zA-Z]+|[\s\S])|[{}]/g)){
+  if(match[1]==='begin')environments.push(match[2]);
+  if(match[1]==='end'&&environments.pop()!==match[2])return '公式环境的 begin/end 不匹配，请检查环境名称。';
+  if(match[0]==='{')depth++;
+  if(match[0]==='}'&&--depth<0)return '第 '+(match.index+1)+' 列：多余的右花括号 }。注意：\\{ 是显示花括号，分组请使用 {…}。';
+ }
+ return depth>0?'缺少右花括号 }，请检查字号或分组范围。':environments.length?'公式环境缺少 end：'+environments.at(-1):'';
+}
+function errorMessage(message){
+ if(/Extra close brace|missing open brace/i.test(message))return '右花括号多余或缺少左花括号，请检查 {…} 分组。';
+ if(/Missing close brace/i.test(message))return '缺少右花括号 }。';
+ if(/Missing \\right/i.test(message))return '\\left 缺少对应的 \\right。';
+ return message;
+}
+function renderFormula(value){const generation=++previewGeneration;return enqueueRender(()=>generation===previewGeneration?renderNow(value,generation):'');}
+async function renderNow(value,generation){
+ try{
+  await MathJax.startup.promise;
+  if(value.length>100000)throw Error('公式过长，请分段处理');
+  const entries=splitEntries(value),blocks=entries.map(entry=>entry.text),rows=[],errors=[];
+  for(let i=0;i<blocks.length;i++){
+   const block=blocks[i],line=entries[i].line;
+   let message=braceError(block);
+   if(!message){
+    try{const check=await MathJax.tex2svgPromise(block,{display:true});message=check.querySelector('[data-mjx-error]')?.getAttribute('data-mjx-error')||'';}
+    catch(e){message=e.message;}
+   }
+   if(message){errors.push('第 '+(i+1)+' 条公式（第 '+line+' 行）：'+errorMessage(message));rows.push('\\text{Error '+(i+1)+'}');}
+   else rows.push('{'+block+'}');
+  }
+  const tex=rows.length>1?'\\begin{gathered}'+rows.join('\\\\[1em]\n')+'\\end{gathered}':(rows[0]||'');
+  const node=await MathJax.tex2svgPromise(tex,{display:true});
+  const error=node.querySelector('[data-mjx-error]');if(error)throw Error(errorMessage(error.getAttribute('data-mjx-error')));
+  if(generation!==undefined&&generation!==previewGeneration)return '';
+  document.getElementById('formula').replaceChildren(node);document.getElementById('error').textContent=errors.join('\n');
+  rendered=errors.length===0;
+  window.previewStatus=errors.length?'有 '+errors.length+' 条公式需要修正':'本地 MathJax · '+blocks.length+' 条公式';return window.previewStatus;
+ }catch(e){if(generation!==undefined&&generation!==previewGeneration)return '';rendered=false;document.getElementById('formula').replaceChildren();document.getElementById('error').textContent=e.message;window.previewStatus=e.message;return e.message}
+}
+function exportSvg(){if(!rendered)return '';let svg=document.querySelector('#formula svg').cloneNode(true);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');let box=document.querySelector('#formula svg').getBoundingClientRect();svg.setAttribute('width',box.width);svg.setAttribute('height',box.height);svg.style.color='#000';return new XMLSerializer().serializeToString(svg)}
+async function exportPng(){let text=exportSvg();if(!text)return '';let img=new Image();let url=URL.createObjectURL(new Blob([text],{type:'image/svg+xml'}));try{await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;img.src=url});let c=document.createElement('canvas');c.width=img.width*2+32;c.height=img.height*2+32;let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,16,16,img.width*2,img.height*2);return c.toDataURL('image/png')}finally{URL.revokeObjectURL(url)}}
+</script></html>

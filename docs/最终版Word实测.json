@@ -1,0 +1,56 @@
+{
+  "word_version": "15.0",
+  "cases": [
+    {
+      "case": "fence",
+      "format": "native-rtf",
+      "passed": true
+    },
+    {
+      "case": "fence",
+      "format": "mathml",
+      "passed": true
+    },
+    {
+      "case": "matrix",
+      "format": "native-rtf",
+      "passed": true
+    },
+    {
+      "case": "matrix",
+      "format": "mathml",
+      "passed": true
+    },
+    {
+      "case": "sum",
+      "format": "native-rtf",
+      "passed": true
+    },
+    {
+      "case": "sum",
+      "format": "mathml",
+      "passed": true
+    },
+    {
+      "case": "limit",
+      "format": "native-rtf",
+      "passed": true
+    },
+    {
+      "case": "limit",
+      "format": "mathml",
+      "passed": true
+    },
+    {
+      "case": "slots",
+      "format": "native-rtf",
+      "passed": true
+    },
+    {
+      "case": "slots",
+      "format": "mathml",
+      "passed": true
+    }
+  ],
+  "docx_native_equations": 5
+}

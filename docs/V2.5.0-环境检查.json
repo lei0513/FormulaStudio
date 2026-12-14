@@ -1,0 +1,67 @@
+{
+  "python": "3.12.10",
+  "base": {
+    "PySide6": true,
+    "docx": true,
+    "lxml": true,
+    "PIL": true,
+    "fontTools": true,
+    "latex2mathml": true
+  },
+  "ocr": {
+    "transformers": true,
+    "onnxruntime": true,
+    "huggingface_hub": true
+  },
+  "assets": {
+    "preview.html": true,
+    "mathjax.js": true,
+    "editor.html": true,
+    "mathlive/mathlive.js": true,
+    "mathlive/fonts/KaTeX_Main-Regular.woff2": true
+  },
+  "models": {
+    "pix2text": {
+      "config.json": true,
+      "encoder_model.onnx": true,
+      "decoder_model.onnx": true,
+      "preprocessor_config.json": true,
+      "tokenizer.json": true,
+      "tokenizer_config.json": true,
+      "special_tokens_map.json": true,
+      "generation_config.json": true
+    }
+  },
+  "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
+  "default_math_font": "Cambria Math",
+  "cuda": {
+    "available": true,
+    "detail": "ONNX Runtime 1.23.2"
+  },
+  "gpu": {
+    "nvidia_smi": "C:\\Windows\\system32\\nvidia-smi.EXE",
+    "name": "NVIDIA GeForce GTX 1650",
+    "driver_version": "610.62",
+    "compute_capability": 7.5,
+    "memory_total_mb": 4096,
+    "memory_free_mb": 2911,
+    "requirements": {
+      "min_driver": "527.41",
+      "recommended_driver": "570 及以上",
+      "compute_capability": "5.0–12.0",
+      "min_vram_mb": 1024
+    },
+    "cuda_provider": true,
+    "dlls": {
+      "cudart64_12.dll": true,
+      "cublas64_12.dll": true,
+      "cublasLt64_12.dll": true,
+      "cufft64_11.dll": true,
+      "cudnn64_9.dll": true
+    },
+    "verdict": "cuda",
+    "reasons": [],
+    "cuda_detail": "ONNX Runtime 1.23.2"
+  },
+  "core_ready": true
+}

@@ -1,0 +1,66 @@
+{
+  "version": "2.2.0",
+  "os": "Windows-10-10.0.19045-SP0",
+  "architecture_bits": 64,
+  "frozen": true,
+  "executable": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\兼容性测试\\安装 目录 & Unicode-Layout\\FormulaStudio.exe",
+  "resource_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\兼容性测试\\安装 目录 & Unicode-Layout\\_internal",
+  "install_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\兼容性测试\\安装 目录 & Unicode-Layout",
+  "data_dir": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\安装布局EXE自测",
+  "target": "Windows 10/11 x64; Word 2013+（其他版本需实际验证）",
+  "resources": {
+    "assets/editor.html": true,
+    "assets/preview.html": true,
+    "assets/mathjax.js": true,
+    "assets/mathlive/mathlive.js": true,
+    "assets/mathlive/fonts/KaTeX_Main-Regular.woff2": true
+  },
+  "models": {
+    "pix2tex": {
+      "config.yaml": true,
+      "weights.pth": true
+    },
+    "pix2text": {
+      "config.json": true,
+      "encoder_model.onnx": true,
+      "decoder_model.onnx": true,
+      "preprocessor_config.json": true,
+      "tokenizer.json": true
+    }
+  },
+  "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
+  "cambria_math": "Cambria Math",
+  "editor_ready": true,
+  "notes": [
+    "编辑和本地识别不需要Office；Word结构化转换需Office转换文件。",
+    "CUDA为可选外部环境，离线安装包默认CPU。",
+    "清单存在仅证明组件可用，不等于其他Windows或Office版本已实测。"
+  ],
+  "default_model": "pix2text",
+  "visual_editor": true,
+  "ocr_editor_sync": true,
+  "office_conversion": true,
+  "ocr": {
+    "pix2tex": {
+      "latex": "\\chi=\\mathcal{D}",
+      "seconds": 7.47
+    },
+    "pix2text": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 2.55
+    }
+  },
+  "word": {
+    "version": "15.0",
+    "native_equations": 1,
+    "under_limit": true
+  },
+  "passed": true,
+  "test_launch": {
+    "working_directory": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\安装布局EXE自测",
+    "path": "C:\\Windows/System32;C:\\Windows",
+    "developer_python_paths_removed": true,
+    "hub_offline": true,
+    "qt_scale_factor": "system default"
+  }
+}

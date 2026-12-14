@@ -1,0 +1,58 @@
+{
+  "version": "2.1.0",
+  "os": "Windows-10-10.0.19045-SP0",
+  "architecture_bits": 64,
+  "frozen": false,
+  "executable": "D:\\BaiduSyncdisk\\Codex&ChatGPT\\公式转换程序\\第2版\\.venv\\Scripts\\python.exe",
+  "resource_root": "D:\\BaiduSyncdisk\\Codex&ChatGPT\\公式转换程序\\第2版",
+  "install_root": "D:\\BaiduSyncdisk\\Codex&ChatGPT\\公式转换程序\\第2版",
+  "data_dir": "D:\\BaiduSyncdisk\\Codex&ChatGPT\\公式转换程序\\第2版\\data",
+  "target": "Windows 10/11 x64; Word 2013+（其他版本需实际验证）",
+  "resources": {
+    "assets/editor.html": true,
+    "assets/preview.html": true,
+    "assets/mathjax.js": true,
+    "assets/mathlive/mathlive.js": true,
+    "assets/mathlive/fonts/KaTeX_Main-Regular.woff2": true
+  },
+  "models": {
+    "pix2tex": {
+      "config.yaml": true,
+      "weights.pth": true
+    },
+    "pix2text": {
+      "config.json": true,
+      "encoder_model.onnx": true,
+      "decoder_model.onnx": true,
+      "preprocessor_config.json": true,
+      "tokenizer.json": true
+    }
+  },
+  "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
+  "cambria_math": "Cambria Math",
+  "editor_ready": true,
+  "notes": [
+    "编辑和本地识别不需要Office；Word结构化转换需Office转换文件。",
+    "CUDA为可选外部环境，离线安装包默认CPU。",
+    "清单存在仅证明组件可用，不等于其他Windows或Office版本已实测。"
+  ],
+  "visual_editor": true,
+  "ocr_editor_sync": true,
+  "office_conversion": true,
+  "ocr": {
+    "pix2tex": {
+      "latex": "\\chi=\\mathcal{D}\\mathcal{D}\\supset\\mathcal{D}",
+      "seconds": 15.19
+    },
+    "pix2text": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 5.01
+    }
+  },
+  "word": {
+    "version": "15.0",
+    "native_equations": 1,
+    "under_limit": true
+  },
+  "passed": true
+}

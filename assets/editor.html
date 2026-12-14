@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: qrc: data:; script-src 'self' 'unsafe-inline' qrc:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'none'">
+<script src="mathlive/mathlive.js"></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+html,body{margin:0;height:100%;background:white;color:#202020;font-family:'Microsoft YaHei',sans-serif}
+#paper{box-sizing:border-box;min-height:100%;padding:32px 24px}
+math-field{display:block;min-height:180px;border:0;outline:none;font-size:32px;background:white;--caret-color:#168144;--selection-background-color:#d7e9ff;--placeholder-color:#168144;padding:8px;overflow-x:auto}
+math-field::part(virtual-keyboard-toggle),math-field::part(menu-toggle){display:none}
+#hint{font-size:12px;color:#777;margin:24px 8px;user-select:none}
+#error{color:#a22;font-size:13px;white-space:pre-wrap;margin:12px 8px}
+</style></head><body><div id="paper"><math-field id="formula" math-virtual-keyboard-policy="manual"></math-field>
+<div id="hint">点击公式直接输入 · ↑ ↓ 进入分子与分母 · Tab 跳到下一个空位 · Ctrl+Z 撤销</div><div id="error"></div></div>
+<script>
+MathfieldElement.fontsDirectory='mathlive/fonts';
+MathfieldElement.soundsDirectory=null;
+const mf=document.getElementById('formula');
+mf.mathVirtualKeyboardPolicy='manual'; mf.smartFence=true;
+mf.menuItems=[];
+let bridge;let revision=0;
+function notify(){if(bridge)bridge.changed(mf.getValue('latex'),revision);}
+window.editorApi={
+ set(value,version){revision=version;mf.setValue(value,{silenceNotifications:true});return mf.getValue('latex');},
+ insert(value){mf.focus();mf.insert(value,{selectionMode:'placeholder'});notify();},
+ command(value){mf.focus();mf.executeCommand(value);notify();},
+ snapshot(){return mf.getValue('latex');},
+ scrollInfo(){const el=mf.shadowRoot.querySelector('[part~="content"]');return {left:el?.scrollLeft||0,max:el?Math.max(0,el.scrollWidth-el.clientWidth):0,width:el?.clientWidth||0};},
+ scrollToX(value){const el=mf.shadowRoot.querySelector('[part~="content"]');if(el)el.scrollLeft=value;},
+ style(value){mf.focus();mf.applyStyle({fontSize:value});notify();},
+ zoom(value){mf.style.fontSize=value+'px';},
+ focus(){mf.focus();}
+};
+mf.addEventListener('input',notify);
+window.addEventListener('error',e=>document.getElementById('error').textContent=e.message);
+new QWebChannel(qt.webChannelTransport,channel=>{
+ bridge=channel.objects.editorBridge;bridge.loaded();
+});
+</script></body></html>

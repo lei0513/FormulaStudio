@@ -1,0 +1,11 @@
+{
+  "installer": "FormulaStudio-2.5.0-Windows-x64-Offline-Setup.exe",
+  "install_path": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\兼容性测试\\安装 目录 & Unicode",
+  "per_user": true,
+  "installed": true,
+  "installed_exe_passed": true,
+  "uninstall_exit": 0,
+  "executable_removed": true,
+  "user_data_retained": true,
+  "seconds": 164.02
+}

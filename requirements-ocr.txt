@@ -1,0 +1,7 @@
+transformers>=4.37,<5
+onnxruntime-gpu>=1.22,<2
+huggingface-hub>=0.25,<1
+nvidia-cuda-runtime-cu12>=12.8,<12.9
+nvidia-cublas-cu12>=12.8,<12.9
+nvidia-cufft-cu12>=11.3,<11.4
+nvidia-cudnn-cu12>=9,<10

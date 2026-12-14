@@ -1,0 +1,21 @@
+{
+  "word_version": "15.0",
+  "cases": [
+    {
+      "format": "native-rtf",
+      "native_equations": 1,
+      "matrix_rows": 3,
+      "delimiter_grow": [
+        true
+      ]
+    },
+    {
+      "format": "mathml",
+      "native_equations": 1,
+      "matrix_rows": 3,
+      "delimiter_grow": [
+        true
+      ]
+    }
+  ]
+}

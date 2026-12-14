@@ -1,0 +1,47 @@
+[
+  {
+    "command": [
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "...................................................WARNING:root:���������޷���ȡ����ʹ��Ĭ��ֵ������ʱ�ᱸ��ԭ�ļ���Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\nWARNING:root:���������޷���ȡ����ʹ��Ĭ��ֵ������ʱ�ᱸ��ԭ�ļ����������ݱ����� JSON ����\nWARNING:root:���������޷���ȡ����ʹ��Ĭ��ֵ������ʱ�ᱸ��ԭ�ļ�����Ч�����device, model, font, model_dir\n............\n----------------------------------------------------------------------\nRan 63 tests in 23.510s\n\nOK\n"
+  },
+  {
+    "command": [
+      "-m",
+      "compileall",
+      "-q",
+      "app",
+      "tests",
+      "tools",
+      "main.py"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "-m",
+      "pip",
+      "check"
+    ],
+    "returncode": 0,
+    "stdout": "No broken requirements found.\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "tools/check_environment.py",
+      "--json"
+    ],
+    "returncode": 0,
+    "stdout": "{\n  \"python\": \"3.12.10\",\n  \"base\": {\n    \"PySide6\": true,\n    \"docx\": true,\n    \"lxml\": true,\n    \"PIL\": true,\n    \"fontTools\": true,\n    \"latex2mathml\": true\n  },\n  \"ocr\": {\n    \"pix2tex\": true,\n    \"torch\": true,\n    \"transformers\": true,\n    \"onnxruntime\": true,\n    \"huggingface_hub\": true\n  },\n  \"assets\": {\n    \"preview.html\": true,\n    \"mathjax.js\": true\n  },\n  \"models\": {\n    \"pix2tex\": {\n      \"config.yaml\": true,\n      \"weights.pth\": true\n    },\n    \"pix2text\": {\n      \"config.json\": true,\n      \"encoder_model.onnx\": true,\n      \"decoder_model.onnx\": true,\n      \"preprocessor_config.json\": true,\n      \"tokenizer.json\": true,\n      \"tokenizer_config.json\": true,\n      \"special_tokens_map.json\": true,\n      \"generation_config.json\": true\n    }\n  },\n  \"office_xsl\": \"C:\\\\Program Files\\\\Microsoft Office\\\\Office15\\\\MML2OMML.XSL\",\n  \"default_math_font\": \"Cambria Math\",\n  \"cuda\": false,\n  \"core_ready\": true\n}\n",
+    "stderr": ""
+  }
+]

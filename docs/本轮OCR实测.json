@@ -1,0 +1,15 @@
+{
+  "image": "assets/ocr-smoke.png",
+  "device": "cpu",
+  "models": {
+    "pix2text": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 22.33
+    },
+    "pix2tex": {
+      "latex": "\\chi=\\mathcal{D}",
+      "seconds": 4.42
+    }
+  },
+  "note": "推理完成不等于识别正确；pix2tex 对 x=2 的字符错误属于原始识别结果。"
+}

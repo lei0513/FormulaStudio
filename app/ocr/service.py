@@ -1,0 +1,158 @@
+"""Local-only OCR adapter for the bundled Pix2Text model. Model deployment is a separate explicit operation."""
+import os
+from pathlib import Path
+from PIL import Image, ImageOps
+
+MODEL='pix2text'
+_CACHE={}
+_NOTICES=[]
+_PRELOADED=False
+os.environ.setdefault('NO_ALBUMENTATIONS_UPDATE','1')
+os.environ.setdefault('HF_HUB_OFFLINE','1')
+os.environ.setdefault('TRANSFORMERS_OFFLINE','1')
+
+def _reason(exc):
+    lines=[line.strip() for line in str(exc).strip().splitlines() if line.strip()]
+    return (lines[0] if lines else type(exc).__name__)[:200]
+
+def _notice(text):
+    if text and text not in _NOTICES:_NOTICES.append(text)
+
+def clear_notices():_NOTICES.clear()
+
+def pop_notices():
+    notices=list(_NOTICES);_NOTICES.clear();return notices
+
+def _preload_cuda():
+    """Load the CUDA 12 / cuDNN 9 DLLs shipped by the nvidia pip wheels once."""
+    global _PRELOADED
+    if _PRELOADED:return
+    _PRELOADED=True
+    import onnxruntime as ort
+    preload=getattr(ort,'preload_dlls',None)
+    if preload is None:return
+    try:preload(directory='')
+    except (OSError,RuntimeError):pass
+
+def _cuda_dlls_ready():
+    """The GPU wheel lists CUDAExecutionProvider even when its DLLs are absent."""
+    import ctypes,sys
+    if sys.platform!='win32':return True,None
+    for name in ('cudart64_12.dll','cublas64_12.dll','cudnn64_9.dll'):
+        try:ctypes.CDLL(name)
+        except OSError:return False,name
+    return True,None
+
+def cuda_ready():
+    """Probe whether this ONNX Runtime build can really run on CUDA."""
+    try:import onnxruntime as ort
+    except ImportError:return False,'缺少 ONNX Runtime 依赖'
+    _preload_cuda()
+    if 'CUDAExecutionProvider' not in ort.get_available_providers():return False,f'当前 ONNX Runtime 未提供 CUDAExecutionProvider（{ort.__version__}）'
+    ready,missing=_cuda_dlls_ready()
+    if not ready:return False,f'缺少 CUDA 12.8 / cuDNN 9 运行库（{missing}）'
+    return True,f'ONNX Runtime {ort.__version__}'
+
+def resolve_device(device):
+    """Use CPU with a visible notice when the requested CUDA runtime is missing."""
+    if device!='cuda':return device
+    ready,detail=cuda_ready()
+    if ready:return device
+    _notice(f'{detail}，已自动改用 CPU；如需 GPU 识别，请安装 onnxruntime-gpu')
+    return 'cpu'
+
+def _onnx_sessions(folder,device):
+    import onnxruntime as ort
+    if device=='cuda':
+        _preload_cuda()
+        try:
+            encoder=ort.InferenceSession(str(folder/'encoder_model.onnx'),providers=['CUDAExecutionProvider'])
+            decoder=ort.InferenceSession(str(folder/'decoder_model.onnx'),providers=['CUDAExecutionProvider'])
+            return (encoder,decoder),'cuda'
+        except Exception as exc:_notice(f'CUDA 执行提供器初始化失败，已自动改用 CPU：{_reason(exc)}')
+    encoder=ort.InferenceSession(str(folder/'encoder_model.onnx'),providers=['CPUExecutionProvider'])
+    decoder=ort.InferenceSession(str(folder/'decoder_model.onnx'),providers=['CPUExecutionProvider'])
+    return (encoder,decoder),'cpu'
+
+def normalize_image(image):
+    if image.width*image.height>40_000_000:raise ValueError('图片超过 4000 万像素，请裁剪后再试')
+    image=ImageOps.exif_transpose(image)
+    if image.mode in ('RGBA','LA') or 'transparency' in image.info:
+        rgba=image.convert('RGBA');white=Image.new('RGBA',rgba.size,'white')
+        return Image.alpha_composite(white,rgba).convert('RGB')
+    return image.convert('RGB')
+
+def segment_image(image, gap=None):
+    """Split separated formula rows, scaling the gap to visible glyph height."""
+    from statistics import median
+    gray=ImageOps.grayscale(normalize_image(image))
+    if gray.width*gray.height>40_000_000: raise ValueError('图片超过 4000 万像素，请裁剪后再试')
+    px=gray.load(); occupied=[]
+    for y in range(gray.height):
+        if sum(px[x,y]<200 for x in range(gray.width))>=2: occupied.append(y)
+    if not occupied: return []
+    if gap is None:
+        # Estimate text size from contiguous ink bands, excluding thin fraction
+        # bars. This prevents high-DPI fractions being split at a fixed 14px gap.
+        bands=[];a=b=occupied[0]
+        for y in occupied[1:]:
+            if y-b>1:
+                if b-a+1>=3:bands.append(b-a+1)
+                a=y
+            b=y
+        if b-a+1>=3:bands.append(b-a+1)
+        gap=max(6,round(median(bands)*0.8)) if bands else 6
+    groups=[]; start=last=occupied[0]
+    for y in occupied[1:]:
+        if y-last>gap: groups.append((start,last)); start=y
+        last=y
+    groups.append((start,last))
+    boxes=[]
+    for a,b in groups:
+        xs=[x for x in range(gray.width) if any(px[x,y]<200 for y in range(a,b+1))]
+        boxes.append((max(0,min(xs)-8),max(0,a-8),min(gray.width,max(xs)+9),min(gray.height,b+9)))
+    return boxes
+
+def recognize(image,device='cpu',model_dir='models'):
+    root=Path(model_dir).resolve()
+    if device not in ('cpu','cuda'): raise ValueError('设备应为 cpu 或 cuda')
+    folder=root/MODEL
+    if not (folder/'config.json').exists():
+        from app.runtime import default_model_dir
+        raise RuntimeError(f'{MODEL} 本地模型未部署。指定目录：{folder}；默认目录：{default_model_dir()/MODEL}。请运行“下载识别模型.bat”下载模型，或在“系统设置”中指定包含 pix2text 模型的目录。')
+    try:
+        device=resolve_device(device)
+        key=(device,str(root))
+        if key not in _CACHE:
+            from transformers import TrOCRProcessor
+            processor=TrOCRProcessor.from_pretrained(str(folder),local_files_only=True)
+            (encoder,decoder),device=_onnx_sessions(folder,device)
+            key=(device,str(root))
+            import json
+            config=json.loads((folder/'config.json').read_text())
+            _CACHE[key]=(processor,encoder,decoder,config)
+        rgb=normalize_image(image)
+        import numpy as np
+        processor,encoder,decoder,config=_CACHE[key]
+        pixels=processor(images=rgb,return_tensors='np').pixel_values.astype(np.float32)
+        hidden=encoder.run(None,{'pixel_values':pixels})[0]
+        ids=np.array([[config['decoder_start_token_id']]],dtype=np.int64)
+        for _ in range(1023):
+            logits=decoder.run(None,{'input_ids':ids,'encoder_hidden_states':hidden})[0]
+            token=int(logits[0,-1].argmax())
+            if token==config['eos_token_id']:break
+            ids=np.concatenate([ids,np.array([[token]],dtype=np.int64)],axis=1)
+        else:raise RuntimeError('公式超过模型长度限制，请裁剪后重新识别')
+        return processor.batch_decode(ids,skip_special_tokens=True)[0]
+    except ImportError as exc: raise RuntimeError('缺少 OCR 依赖，请安装 requirements-ocr.txt：'+str(exc)) from exc
+
+def recognize_many(image,device,model_dir):
+    image=normalize_image(image)
+    boxes=segment_image(image)
+    if not boxes:raise ValueError('图片中未找到公式内容，请检查截图区域')
+    results=[]
+    for i,box in enumerate(boxes,1):
+        try:latex=recognize(image.crop(box),device,model_dir)
+        except Exception as exc:raise RuntimeError(f'第 {i} 行公式识别失败：{exc}') from exc
+        results.append(dict(box=box,latex=latex))
+    return results

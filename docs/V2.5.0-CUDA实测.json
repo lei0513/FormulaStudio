@@ -1,0 +1,48 @@
+{
+  "onnxruntime": "1.23.2",
+  "providers": [
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "cuda_ready": [
+    true,
+    "ONNX Runtime 1.23.2"
+  ],
+  "runs": {
+    "cpu": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 7.971,
+      "encoder_providers": [
+        "CPUExecutionProvider"
+      ],
+      "decoder_providers": [
+        "CPUExecutionProvider"
+      ],
+      "notices": []
+    },
+    "cuda": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 0.958,
+      "encoder_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "decoder_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "notices": []
+    }
+  },
+  "multiline_cuda": {
+    "seconds": 1.032,
+    "rows": [
+      "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 a c } } { 2 a } _ { \\tiny \\times }",
+      "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 a f c } } { 2 a } _ { \\because }",
+      "x = \\frac { - b \\pm \\sqrt { b ^ { 2 } - 4 6 a c } } { 2 a } _ { \\tiny \\times }"
+    ],
+    "notices": []
+  },
+  "passed": true
+}

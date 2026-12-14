@@ -1,0 +1,33 @@
+{
+  "word_version": "15.0",
+  "cases": [
+    {
+      "source": "lim",
+      "format": "native-rtf",
+      "native_equations": 1,
+      "limit_position": "below",
+      "operator_style": "upright"
+    },
+    {
+      "source": "lim",
+      "format": "mathml",
+      "native_equations": 1,
+      "limit_position": "below",
+      "operator_style": "upright"
+    },
+    {
+      "source": "operatorname-star",
+      "format": "native-rtf",
+      "native_equations": 1,
+      "limit_position": "below",
+      "operator_style": "upright"
+    },
+    {
+      "source": "operatorname-star",
+      "format": "mathml",
+      "native_equations": 1,
+      "limit_position": "below",
+      "operator_style": "upright"
+    }
+  ]
+}

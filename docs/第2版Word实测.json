@@ -1,0 +1,25 @@
+{
+  "word_version": "15.0",
+  "cases": [
+    {
+      "latex": "\\frac{a}{b}",
+      "native_equations": 1
+    },
+    {
+      "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}",
+      "native_equations": 1
+    },
+    {
+      "latex": "\\sum_{i=1}^{n}i^2",
+      "native_equations": 1
+    },
+    {
+      "latex": "\\int_a^b+\\sum_a^b+\\prod_a^b",
+      "native_equations": 1
+    },
+    {
+      "latex": "\\begin{pmatrix}\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}\\end{pmatrix}",
+      "native_equations": 1
+    }
+  ]
+}

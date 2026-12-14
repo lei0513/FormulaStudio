@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "os": "Windows-10-10.0.19045-SP0",
+  "architecture_bits": 64,
+  "frozen": false,
+  "executable": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\.venv\\Scripts\\python.exe",
+  "resource_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio",
+  "install_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio",
+  "data_dir": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\data",
+  "target": "Windows 10/11 x64; Word 2013+（其他版本需实际验证）",
+  "resources": {
+    "assets/editor.html": true,
+    "assets/preview.html": true,
+    "assets/mathjax.js": true,
+    "assets/mathlive/mathlive.js": true,
+    "assets/mathlive/fonts/KaTeX_Main-Regular.woff2": true
+  },
+  "models": {
+    "pix2text": {
+      "config.json": true,
+      "encoder_model.onnx": true,
+      "decoder_model.onnx": true,
+      "preprocessor_config.json": true,
+      "tokenizer.json": true
+    }
+  },
+  "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
+  "cambria_math": "Cambria Math",
+  "editor_ready": true,
+  "cuda": {
+    "available": true,
+    "detail": "ONNX Runtime 1.23.2"
+  },
+  "notes": [
+    "编辑和本地识别不需要Office；Word结构化转换需Office转换文件。",
+    "CUDA为可选外部环境，离线安装包默认CPU。",
+    "清单存在仅证明组件可用，不等于其他Windows或Office版本已实测。"
+  ],
+  "model": "pix2text",
+  "visual_editor": true,
+  "ocr_editor_sync": true,
+  "office_conversion": true,
+  "ocr": {
+    "pix2text": {
+      "latex": "\\mathbf { x } = \\mathbf { 2 }",
+      "seconds": 9.66
+    }
+  },
+  "passed": true
+}

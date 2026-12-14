@@ -1,0 +1,45 @@
+{
+  "python": "3.12.10",
+  "base": {
+    "PySide6": true,
+    "docx": true,
+    "lxml": true,
+    "PIL": true,
+    "fontTools": true,
+    "latex2mathml": true
+  },
+  "ocr": {
+    "pix2tex": true,
+    "torch": true,
+    "transformers": true,
+    "onnxruntime": true,
+    "huggingface_hub": true
+  },
+  "assets": {
+    "preview.html": true,
+    "mathjax.js": true,
+    "editor.html": true,
+    "mathlive/mathlive.min.js": true,
+    "mathlive/fonts/KaTeX_Main-Regular.woff2": true
+  },
+  "models": {
+    "pix2tex": {
+      "config.yaml": true,
+      "weights.pth": true
+    },
+    "pix2text": {
+      "config.json": true,
+      "encoder_model.onnx": true,
+      "decoder_model.onnx": true,
+      "preprocessor_config.json": true,
+      "tokenizer.json": true,
+      "tokenizer_config.json": true,
+      "special_tokens_map.json": true,
+      "generation_config.json": true
+    }
+  },
+  "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
+  "default_math_font": "Cambria Math",
+  "cuda": false,
+  "core_ready": true
+}
