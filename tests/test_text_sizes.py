@@ -6,7 +6,9 @@ from PySide6.QtWidgets import QApplication
 from app.ui.main import MainWindow
 from app.text_sizes import SIZES
 from app.converters.core import latex_to_mathml,latex_to_omml,parse,NS
+from office_support import requires_office
 
+@requires_office
 class TextSizeTests(unittest.TestCase):
     def test_wrap_selection_and_undo(self):
         app=QApplication.instance() or QApplication([])

@@ -1,7 +1,9 @@
 import unittest
 from app.converters.core import latex_to_mathml,latex_to_omml,parse,NS,M
 from app.math_rtf import math_rtf
+from office_support import requires_office
 
+@requires_office
 class MatrixFenceTests(unittest.TestCase):
     def test_explicit_fences_enclose_tall_non_matrix_content(self):
         for source in [r'\left(\frac{a}{b}\right)',r'\left.\frac{a}{b}\right|_0^1',r'\left[\sqrt{\frac{x}{y}}\right]']:

@@ -1,10 +1,12 @@
 import unittest
 from app.converters.core import latex_to_mathml,latex_to_omml,parse,NS
 from app.math_rtf import math_rtf
+from office_support import requires_office
 
 SOURCE=r"f'(x)=\lim_{\Delta x\to0}\frac{f(x+\Delta x)-f(x)}{\Delta x}"
 MML={'m':'http://www.w3.org/1998/Math/MathML'}
 
+@requires_office
 class LimitLayoutTests(unittest.TestCase):
     def test_display_sum_limits_match_editor_and_honor_explicit_side_limits(self):
         from app.converters.core import M

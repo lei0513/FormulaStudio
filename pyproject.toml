@@ -1,0 +1,14 @@
+# Tooling configuration only: Formula Studio is run from source or frozen with
+# PyInstaller, it is not installed as a Python distribution.
+[tool.ruff]
+target-version = "py312"
+line-length = 200
+extend-exclude = [".venv", "build", "dist", "data", "logs", "models"]
+
+[tool.ruff.lint]
+# Only rules that catch real defects; the codebase intentionally uses dense
+# one-line statements and non-standard import grouping.
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

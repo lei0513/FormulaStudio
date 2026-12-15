@@ -1,4 +1,4 @@
-# Formula Studio V2.5.3
+# Formula Studio V2.5.5
 
 作者：ZJL　EMail：zjlchn@qq.com
 
@@ -12,7 +12,7 @@ Windows 本地公式编辑、图片识别与 Word 原生公式转换工具。原
 
 推荐使用 `dist/交付包` 中的离线安装程序。无需安装 Python，已包含 Pix2Text 识别模型、CUDA 12.8 运行库、公式编辑组件及离线说明书；安装后约 3.4 GB。也可解压便携 ZIP，双击文件夹中的 **FormulaStudio.exe**；必须保留同目录的 `_internal` 和 `models` 文件夹。
 
-最终源码包：`dist/FormulaStudio-V2.5.3-final-source.zip`，包含构建配置、安装脚本和逐文件 SHA-256 清单，不包含开发环境、模型、个人设置和草稿。旧版 V2.1.0 源码包保留供回溯。
+最终源码包：`dist/FormulaStudio-V2.5.5-final-source.zip`，包含构建配置、安装脚本和逐文件 SHA-256 清单，不包含开发环境、模型、个人设置和草稿。旧版 V2.5.3、V2.1.0 源码包保留供回溯。
 
 独立软件的设置、草稿与日志存放于 `%LOCALAPPDATA%/FormulaStudio`；卸载保留用户数据。源代码运行仍可使用“启动程序.bat”，开发环境安装步骤见原有批处理。源码模式数据在本工程 `data` 目录，日志在该数据目录的 `logs` 子目录。
 
@@ -20,7 +20,7 @@ Windows 本地公式编辑、图片识别与 Word 原生公式转换工具。原
 
 Word 原生 RTF、OMML 和 DOCX 转换需要本机 Office 的 MML2OMML.XSL，或在设置中心指定合法取得的转换组件目录，程序不分发 Office 文件。兼容目标为 Windows 10（2004 及以上）/11 x64、Word 2013+；具体实测范围见 `docs/独立软件兼容性与交付报告.md`。
 
-完整说明书位于 `assets/help/index.html` 和 `docs/FormulaStudio-2.5.0-使用说明书.pdf`，安装后也可通过帮助菜单或设置中心打开。
+完整说明书位于 `assets/help/index.html` 和 `docs/FormulaStudio-2.5.5-使用说明书.pdf`（PDF 由 `tools/render_manual.py` 渲染，文件名版本取自 `docs/版本与验证基线.json` 的 `manual_version`），安装后也可通过帮助菜单或设置中心打开。
 
 ## 公式编辑
 
@@ -33,7 +33,7 @@ Word 原生 RTF、OMML 和 DOCX 转换需要本机 Office 的 MML2OMML.XSL，或
 
 ## 图片识别与校正
 
-支持打开图片、剪贴板图片、Ctrl+Alt+A区域截图；使用内置 Pix2Text 模型，支持 CPU 或 CUDA。CUDA 模式使用 onnxruntime-gpu 的 CUDAExecutionProvider，要求 NVIDIA 驱动不低于 527.41（建议 570 及以上）、计算能力 5.0–12.0、至少约 1 GB 可用显存，并提供 CUDA 12.8 运行库与 cuDNN 9（随 `requirements-ocr.txt` 的 nvidia 依赖提供）；缺少时自动回退 CPU 并在识别页与状态栏提示，不再让整行识别失败。安装前可用 `tools/check_environment.py` 或 `nvidia-smi` 判断是否满足，条件见离线说明书第 01 章。多行自动分割适合单列且行间留白明确的公式图片；分段函数、紧密排列或复杂页面应取消自动分行，或先裁剪图片。
+支持打开图片、剪贴板图片、Ctrl+Alt+Z 区域截图；使用内置 Pix2Text 模型，支持 CPU 或 CUDA。截图会隐藏主窗口，松开鼠标后自动识别，无需再点“识别”。全局快捷键在设置中心可改（需含 Ctrl/Alt/Shift/Win 之一，按键为字母、数字或 F1–F24）；首次启动会检测占用情况，冲突时提示进入设置，可改用其他组合键或选择“强制占用”（以底层键盘钩子拦截该组合键，其他程序将收不到），详见 `app/hotkey.py`。CUDA 模式使用 onnxruntime-gpu 的 CUDAExecutionProvider，要求 NVIDIA 驱动不低于 527.41（建议 570 及以上）、计算能力 5.0–12.0、至少约 1 GB 可用显存；该提供器仍依赖 CUDA 12 运行库与 cuDNN 9，源码版由 `requirements-ocr.txt` 的 nvidia wheel 提供，独立版把同样的 DLL 打包在 `_internal/nvidia`，用户无需安装 CUDA Toolkit 或配置 PATH。缺少时自动回退 CPU 并在识别页与状态栏提示，不再让整行识别失败。安装前可用 `tools/check_environment.py` 或 `nvidia-smi` 判断是否满足，条件见离线说明书第 01 章。多行自动分割适合单列且行间留白明确的公式图片；分段函数、紧密排列或复杂页面应取消自动分行，或先裁剪图片。
 
 识别页左侧显示原图，右侧公式可直接编辑，下方LaTeX双向同步。长公式用底部横向滚动条查看。可视化修改会同步更新 LaTeX 源码。“清空”清除代码和公式，保留原图。
 
@@ -55,18 +55,22 @@ Word字体默认Cambria Math；设置影响结构化导出与Word复制。MathLi
 
 ## 复核与验证
 
-V2.5.0 独立软件最新记录以 `docs/独立软件兼容性与交付报告.md` 为准；`docs/最终版复核报告.md` 和其他 V2.0.x 文件为历史过程记录。
+`docs/独立软件兼容性与交付报告.md` 记录交付范围与实测边界；`docs/版本与验证基线.json` 声明当前产品版本与最近一次完整验证版本，`tools/finalize_delivery.py` 会用两者交叉校验，版本号不一致时直接失败。`docs/最终版复核报告.md` 和其他 V2.0.x 文件为历史过程记录。
 
-本轮对源码运行环境的 Pix2Text CUDA 推理（onnxruntime-gpu 1.23.2、CUDA 12.8 运行库、GTX 1650）做了真实识别验证，同一图片 CPU/CUDA 输出一致；实测记录见 `docs/V2.5.0-CUDA实测.json` 与 `docs/V2.5.0-源码自测.json`，实际 EXE 与 Word 2013 的验证结果见独立软件报告。Windows 11、其他 Office 版本、全新系统和 WPS 尚未实测。
+V2.5.5 已用当前源码重新构建 EXE、安装器与便携包，并重跑 Word 原生公式、CPU/CUDA 识别、缩放与安装卸载实测。相对 V2.5.3 的本轮改动：区域截图快捷键改为 Ctrl+Alt+Z，首次启动检测占用并提示进入设置（可改用其他组合键或勾选“强制占用”，以底层键盘钩子拦截同名快捷键）；热键与按钮截图统一为隐藏主窗口、截图后恢复；截图完成即自动识别。CUDA 运行库结论见上一节：onnxruntime-gpu 1.23.2 仍需要 CUDA 12 运行库与 cuDNN 9，但已随包提供，用户无需安装 CUDA Toolkit。历史实测记录见 `docs/V2.5.0-CUDA实测.json` 与 `docs/V2.5.0-源码自测.json`，本轮结果见 `docs/正式EXE完整自测.json`、`docs/正式EXE-CUDA自测.json` 与 `docs/安装卸载实测.json`，汇总说明见独立软件报告。Windows 11、其他 Office 版本、全新系统和 WPS 尚未实测。
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m compileall -q app tools tests
+.\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe tools/check_environment.py --json
 .\.venv\Scripts\python.exe tools/verify_cuda_v250.py
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe tools/verify_final_word.py
 .\.venv\Scripts\python.exe tools/build_release.py
 ```
+
+工具配置在 `pyproject.toml`（ruff 仅启用语法错误与未定义名规则）。CI 配置在 `.github/workflows/ci.yml`：Windows + Python 3.12 下执行编译检查、ruff 与 unittest；需要 Office 的转换用例由 `tests/office_support.py` 自动跳过，缺少 `.venv` 时启动脚本用例同样跳过。
 
 Word验证脚本使用独立隐藏实例并恢复剪贴板。WebEngine测试需允许启动渲染子进程。
 

@@ -3,7 +3,9 @@ import unittest
 from pathlib import Path
 from docx import Document
 from app.converters.core import latex_to_omml, omml_to_latex
+from office_support import requires_office
 
+@requires_office
 class AdvancedTests(unittest.TestCase):
     def test_matrix_and_integral(self):
         self.assertIn('matrix',omml_to_latex(latex_to_omml(r'\begin{matrix}a&b\\c&d\end{matrix}')))

@@ -2,7 +2,6 @@
 import ctypes,importlib.util,os,platform,shutil,struct,subprocess,sys
 from pathlib import Path
 from app.runtime import resource_root,install_root,user_data_dir,default_model_dir
-from app.converters.core import office_xsl
 from app.ocr.service import cuda_ready
 from app import __version__
 
@@ -92,6 +91,7 @@ def compatibility_report(model_dir=None):
     report['resources']={name:(root/name).is_file() for name in ('assets/editor.html','assets/preview.html','assets/mathjax.js','assets/mathlive/mathlive.js','assets/mathlive/fonts/KaTeX_Main-Regular.woff2')}
     required={'pix2text':['config.json','encoder_model.onnx','decoder_model.onnx','preprocessor_config.json','tokenizer.json']}
     report['models']={model:{name:(models/model/name).is_file() for name in names} for model,names in required.items()}
+    from app.converters.core import office_xsl
     try:report['office_xsl']=str(office_xsl('MML2OMML.XSL'))
     except RuntimeError:report['office_xsl']=None
     try:

@@ -1,5 +1,6 @@
 # Build with: python -m PyInstaller --noconfirm --clean FormulaStudio.spec
 from pathlib import Path
+import importlib
 import sysconfig
 import importlib.metadata as metadata
 from PyInstaller.utils.hooks import collect_data_files,collect_dynamic_libs,collect_submodules,copy_metadata
@@ -19,6 +20,16 @@ for package in ('transformers','onnxruntime','tokenizers','huggingface-hub','saf
     try:datas+=copy_metadata(package)
     except Exception:pass
 hidden+=collect_submodules('transformers.models.trocr')
+# transformers resolves the tokenizer class recorded in tokenizer_config.json by importing
+# candidate model packages in mapping order (tokenization_auto.tokenizer_class_from_name).
+# Pix2Text declares XLMRobertaTokenizerFast, so those candidates must be bundled or the
+# frozen app raises "No module named 'transformers.models.<name>'" at recognition time.
+for model_package in ('kosmos2','metaclip_2','xlm_roberta','xlm_roberta_xl','xmod'):
+    try:
+        importlib.import_module('transformers.models.'+model_package)
+    except ImportError:
+        continue
+    hidden+=collect_submodules('transformers.models.'+model_package)
 for distribution in metadata.distributions():
     try:datas+=copy_metadata(distribution.metadata['Name'])
     except Exception:pass

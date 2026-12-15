@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QThread, Signal, QUrl, QByteArray,QEvent
 from PySide6.QtGui import QKeySequence, QPixmap, QPainter, QColor, QShortcut, QFontDatabase, QFont,QDesktopServices,QIcon
@@ -15,7 +16,8 @@ from app.ui.symbol_panel import SymbolPanel
 from app.ui.visual_editor import VisualEditor
 from app.ui.ocr_preview import OcrFormulaPreview,ComparisonImageLabel
 from app.drafts import load_draft,save_draft
-from app import __version__
+from app.latex_source import displaylines_parts
+from app import __version__,hotkey
 from app.runtime import resource_root,user_data_dir,install_root,manual_path,resolve_model_dir,model_dir_ready
 from app.ui.settings_center import SettingsCenter
 from app.converters.core import configure_office_directory
@@ -97,6 +99,8 @@ class MainWindow(QMainWindow):
             self.font_notice=(self.font_notice+' ' if self.font_notice else '')+self._model_notice
         self.closed=False
         self.worker=None; self.image=None; self.capture=None; self.preview_ready=False
+        self.capture_image=False
+        self.hotkey_text=self.settings.values['hotkey']; self.hotkey=False; self.hotkey_id=1; self.forced_hotkey=None
         self.tabs=QTabWidget(); self.setCentralWidget(self.tabs)
         self.editor_page(); self.ocr_page(); self.settings_page()
         self.setStyleSheet('QMainWindow,QWidget{background:#f1f1f1;color:#202020;font-size:13px} QPushButton,QToolButton{background:#fafafa;border:1px solid #bcbcbc;border-radius:2px;padding:5px 8px} QPushButton:hover,QToolButton:hover{background:#e5eff9;border-color:#6094c1} QPlainTextEdit,QLineEdit{background:white;border:1px solid #bbb} QTabBar::tab{padding:7px 18px} QTabBar::tab:selected{background:white;color:#125b94} QGroupBox{margin-top:7px} QMenu{background:white}')
@@ -118,12 +122,8 @@ class MainWindow(QMainWindow):
         menu=QMenu(self); menu.addAction('显示窗口',self.showNormal); menu.addAction('截图识别',self.start_capture); menu.addAction('退出',self.close)
         self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal()); self.tray.show()
         self.statusBar().showMessage('本地模式 · 公式识别结果请人工核对')
-        self.hotkey=False
         QApplication.instance().installEventFilter(self)
-        if __import__('sys').platform=='win32':
-            import ctypes
-            self.hotkey=bool(ctypes.windll.user32.RegisterHotKey(int(self.winId()),1,0x0001|0x0002|0x4000,0x41))
-            if not self.hotkey: self.statusBar().showMessage('Ctrl+Alt+A 已被占用，可点击截图按钮')
+        self.initialise_hotkey()
 
     def page(self,title):
         w=QWidget(); layout=QVBoxLayout(w); layout.setContentsMargins(18,18,18,18); self.tabs.addTab(w,title); return layout
@@ -135,8 +135,62 @@ class MainWindow(QMainWindow):
         return row
     def guard(self,fn):
         try: return fn()
-        except Exception as exc: self.error(str(exc))
+        except Exception as exc:
+            logging.exception('用户操作失败：%s',exc)
+            self.error(str(exc))
     def error(self,text): QMessageBox.warning(self,'操作未完成',text)
+    def initialise_hotkey(self):
+        if self.closed:return
+        ok,detail=self.apply_hotkey(self.settings.values['hotkey'],self.settings.values['hotkey_force'])
+        first_run=not self.settings.values['hotkey_checked']
+        if first_run:
+            self.settings.values['hotkey_checked']=True
+            try:self.settings.save()
+            except OSError:pass
+        if ok:
+            self.settings_center.set_hotkey_status(f'已启用：{self.hotkey_text}'+(f'；{detail}' if detail else '；系统注册成功。'))
+            return
+        self.settings_center.set_hotkey_status(f'{detail}。可在上方修改组合键，或勾选“强制占用”后保存设置。',error=True)
+        self.statusBar().showMessage(detail+'；请在“系统设置”中修改组合键或选择强制占用',20000)
+        if first_run and not self.closed:self.show_hotkey_conflict(detail)
+    def show_hotkey_conflict(self,detail):
+        box=QMessageBox(self)
+        box.setWindowTitle('截图快捷键冲突');box.setIcon(QMessageBox.Warning)
+        box.setText(f'截图快捷键{detail}。')
+        box.setInformativeText('可改用其他组合键，或选择强制占用（拦截其他程序的同名快捷键）。')
+        enter=box.addButton('进入设置',QMessageBox.AcceptRole);box.addButton('稍后处理',QMessageBox.RejectRole)
+        enter.clicked.connect(lambda:(box.close(),self.open_hotkey_settings()))
+        box.buttonClicked.connect(box.close);box.setModal(False);box.show()
+        self.tray.showMessage('截图快捷键冲突',f'截图快捷键{detail}。请在系统设置中选择强制占用，或改用其他组合键。',QSystemTrayIcon.Warning,8000)
+    def open_hotkey_settings(self):
+        self.tabs.setCurrentIndex(2);self.settings_center.hotkey.setFocus()
+    def apply_hotkey(self,text,force=False):
+        self.release_hotkey()
+        self.hotkey_text=text
+        ok,detail=hotkey.register(self.winId(),self.hotkey_id,text)
+        self.hotkey=ok
+        if ok:return True,''
+        if force:
+            try:
+                self.forced_hotkey=hotkey.ForcedHotkey(text,lambda:QTimer.singleShot(0,self.start_capture))
+                self.forced_hotkey.start()
+                return True,'已强制占用，并拦截其他程序的同名快捷键'
+            except OSError as exc:
+                self.forced_hotkey=None
+                detail+='；强制占用失败：'+str(exc)
+        return False,detail
+    def release_hotkey(self):
+        if self.forced_hotkey is not None:
+            try:self.forced_hotkey.stop()
+            finally:self.forced_hotkey=None
+        if self.hotkey:
+            hotkey.unregister(self.winId(),self.hotkey_id)
+            self.hotkey=False
+    def update_capture_button(self):
+        button=getattr(self,'capture_button',None)
+        if button is None:return
+        button.setText(f'区域截图 {self.hotkey_text}')
+        button.setToolTip(f'{self.hotkey_text}：隐藏主窗口后拖选公式区域，松开鼠标自动识别。')
     def source_changed(self):
         if not self._visual_update:
             self._source_dirty=True;self.visual.invalidate();self.source_timer.start()
@@ -169,17 +223,8 @@ class MainWindow(QMainWindow):
         if self._source_dirty:return
         self.source_timer.stop()
         # Return the outer multiline wrapper to separate source formulas.
-        if value.startswith(r'\displaylines{') and value.endswith('}'):
-            body=value[len(r'\displaylines{'):-1];depth=0;env=0;parts=[];start=0;i=0
-            while i<len(body):
-                if body.startswith(r'\begin{',i):env+=1
-                elif body.startswith(r'\end{',i):env-=1
-                if body.startswith('\\\\',i) and depth==0 and env==0:
-                    parts.append(body[start:i]);i+=2;start=i;continue
-                if body[i]=='{' and (i==0 or body[i-1]!='\\'):depth+=1
-                elif body[i]=='}' and (i==0 or body[i-1]!='\\'):depth-=1
-                i+=1
-            parts.append(body[start:]);value='\n\n'.join(parts)
+        parts=displaylines_parts(value)
+        if parts is not None:value='\n\n'.join(parts)
         if value==self.editor.toPlainText():return
         self._visual_update=True
         try:self.editor.setPlainText(value)
@@ -215,7 +260,7 @@ class MainWindow(QMainWindow):
         self.save_previous_draft();self.editor.clear();self.document_path=None
     def save_previous_draft(self):
         if self.editor.toPlainText().strip():save_draft(self.data_dir/'previous-draft.tex',self.editor.toPlainText())
-    def save_draft(self):
+    def save_editor_draft(self):
         save_draft(self.data_dir/'draft.tex',self.editor.toPlainText())
     def open_formula(self):
         path,_=QFileDialog.getOpenFileName(self,'打开 LaTeX 公式','','LaTeX (*.tex);;文本 (*.txt)')
@@ -375,7 +420,7 @@ class MainWindow(QMainWindow):
         self.web.page().runJavaScript('JSON.stringify(window.exports?.['+json.dumps(key)+'])',result)
     def ocr_page(self):
         layout=self.page('截图与高级识别')
-        self.buttons(layout,[('打开图片',self.open_image),('剪贴板图片',self.paste_image),('区域截图 Ctrl+Alt+A',self.start_capture),('识别',self.run_ocr),('清空',self.clear_ocr)])
+        self.buttons(layout,[('打开图片',self.open_image),('剪贴板图片',self.paste_image),(f'区域截图 {self.hotkey_text}',self.start_capture),('识别',self.run_ocr),('清空',self.clear_ocr)])
         row=QHBoxLayout(); layout.addLayout(row)
         self.device=QComboBox(); self.device.addItems(['cpu','cuda']); self.device.setCurrentText(self.settings.values['device']); row.addWidget(self.device)
         self.device_hint=QLabel(); self.device_hint.setWordWrap(True); row.addWidget(self.device_hint)
@@ -395,8 +440,11 @@ class MainWindow(QMainWindow):
         self.ocr_preview.sourceEdited.connect(self.ocr_visual_changed)
         self.ocr_info=QLabel('多行公式可分别校正，再复制 MathML 或导出 DOCX。'); layout.addWidget(self.ocr_info)
         self.buttons(layout,[('送入编辑器',self.use_ocr),('复制 LaTeX',self.copy_ocr_latex),('复制 MathML（Word）',self.copy_ocr_mathml),('导出 DOCX（Word/WPS）',self.export_ocr_word),('导出识别结果',self.export_ocr)])
+        self.capture_button=None
         for button in self.tabs.widget(1).findChildren(QPushButton):
             if button.text()=='复制 MathML（Word）':button.setToolTip('复制 MathML 代码到剪贴板，可直接粘贴到 Microsoft Word 中。')
+            elif button.text().startswith('区域截图'):self.capture_button=button
+        self.update_capture_button()
     def clear_ocr(self):
         if self.worker is not None and self.worker.isRunning():
             self.statusBar().showMessage('识别正在进行，请等待完成后再清空');return
@@ -408,9 +456,10 @@ class MainWindow(QMainWindow):
         finally:self.ocr_result.blockSignals(False)
     def set_image(self,image):
         if self.worker is not None and self.worker.isRunning():
-            self.error('已有任务正在处理，请等待完成后再更换图片');return
+            self.error('已有任务正在处理，请等待完成后再更换图片');return False
         self.image=normalize_image(image); out=io.BytesIO(); self.image.save(out,format='PNG'); pix=QPixmap(); pix.loadFromData(out.getvalue()); self.image_view.setPixmap(pix.scaled(950,240,Qt.KeepAspectRatio,Qt.SmoothTransformation)); self.tabs.setCurrentIndex(1)
         self.ocr_result.clear();self.ocr_info.setText('图片已更新，请识别后校正结果。')
+        return True
     def open_image(self):
         p,_=QFileDialog.getOpenFileName(self,'打开图片','','图片 (*.png *.jpg *.jpeg *.bmp *.webp)')
         if p:
@@ -435,15 +484,23 @@ class MainWindow(QMainWindow):
     def start_capture(self):
         if self.worker is not None and self.worker.isRunning():self.error('已有任务正在处理，请等待完成后再截图');return
         if getattr(self,'capture_pending',False) or self.capture is not None:return
-        self.capture_pending=True
+        self.capture_pending=True; self.capture_image=False
+        # Hide the window first so the overlay never grabs the application itself.
         self.hide(); QTimer.singleShot(250,self.show_capture)
     def show_capture(self):
         if self.closed:return
-        self.capture=Capture(); self.capture.captured.connect(self.set_image); self.capture.destroyed.connect(self.capture_closed)
+        self.capture=Capture(); self.capture.captured.connect(self.capture_result); self.capture.destroyed.connect(self.capture_closed)
         self.capture.setAttribute(Qt.WA_DeleteOnClose); self.capture.show()
+    def capture_result(self,image):
+        self.capture_image=self.set_image(image)
     def capture_closed(self):
         self.capture=None;self.capture_pending=False
-        if not self.closed:self.showNormal()
+        if self.closed:return
+        captured=self.capture_image;self.capture_image=False
+        self.showNormal();self.raise_();self.activateWindow()
+        if captured:
+            self.ocr_info.setText('截图完成，正在自动识别…')
+            QTimer.singleShot(0,lambda:self.guard(self.run_ocr))
     def background(self,fn,done):
         if self.worker is not None and self.worker.isRunning(): self.error('已有任务正在处理，请稍候');return
         self.worker=Worker(fn);self.worker.done.connect(done);self.worker.failed.connect(self.error);self.worker.finished.connect(lambda:self.statusBar().showMessage('任务结束'));self.worker.start();self.statusBar().showMessage('正在处理，请稍候…')
@@ -537,11 +594,21 @@ class MainWindow(QMainWindow):
         values['model_dir']=str(model_path.resolve())
         office=values['office_xsl_dir']
         if office and not (Path(office)/'MML2OMML.XSL').is_file():raise ValueError('指定Office目录中未找到MML2OMML.XSL')
+        try:values['hotkey']=hotkey.normalize(values['hotkey'])
+        except ValueError as exc:raise ValueError('截图快捷键无效：'+str(exc))
+        hotkey_detail=''
+        if values['hotkey']!=self.hotkey_text or values['hotkey_force']!=bool(previous['hotkey_force']):
+            ok,hotkey_detail=self.apply_hotkey(values['hotkey'],values['hotkey_force'])
+            if not ok:
+                self.apply_hotkey(previous['hotkey'],previous['hotkey_force'])
+                raise ValueError(hotkey_detail+'。可勾选“被占用时强制占用”后重试，或改用其他组合键。')
+            self.update_capture_button()
         self.settings.values.update(values)
         try:self.settings.save()
         except Exception:self.settings.values=previous;raise
         configure_office_directory(office);self.source_group.setChecked(values['show_source'])
         pixels=round(16*values['editor_zoom']/100);self.visual.zoom(pixels);self.ocr_preview.editor.zoom(pixels)
+        self.settings_center.set_hotkey_status(f'已启用：{self.hotkey_text}'+(f'；{hotkey_detail}。' if hotkey_detail else '；系统注册成功。'))
         self.font_status.setText('复制及导出字体：'+family+'；预览和符号面板使用固定字体。');self.statusBar().showMessage('设置已保存，复制及导出字体已更新')
     def show_diagnostics(self):
         from app.diagnostics import compatibility_report
@@ -555,16 +622,15 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
     def nativeEvent(self,eventType,message):
         if self.hotkey:
-            import ctypes
             from ctypes.wintypes import MSG
             msg=MSG.from_address(int(message))
-            if msg.message==0x0312 and msg.wParam==1: QTimer.singleShot(0,self.start_capture);return True,0
+            if msg.message==0x0312 and msg.wParam==self.hotkey_id: QTimer.singleShot(0,self.start_capture);return True,0
         return super().nativeEvent(eventType,message)
     def closeEvent(self,event):
         if self.worker is not None and self.worker.isRunning():
             self.error('识别任务正在运行，请等待完成后退出');event.ignore();return
         try:
-            self.save_draft()
+            self.save_editor_draft()
             save_draft(self.data_dir/'ocr_draft.tex',self.ocr_result.toPlainText())
         except OSError as exc:
             self.error('草稿保存失败，窗口将保留，请另存公式后重试：'+str(exc));event.ignore();return
@@ -573,7 +639,5 @@ class MainWindow(QMainWindow):
         self.visual.stop();self.web.stop();self.ocr_preview.shutdown()
         QApplication.instance().removeEventFilter(self)
         QApplication.instance().focusChanged.disconnect(self.editor_focus_changed)
-        if self.hotkey:
-            import ctypes
-            ctypes.windll.user32.UnregisterHotKey(int(self.winId()),1)
+        self.release_hotkey()
         event.accept()

@@ -1,12 +1,12 @@
 {
-  "version": "2.2.0",
+  "version": "2.5.5",
   "os": "Windows-10-10.0.19045-SP0",
   "architecture_bits": 64,
   "frozen": true,
-  "executable": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio\\FormulaStudio.exe",
-  "resource_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio\\_internal",
-  "install_root": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio",
-  "data_dir": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\EXE缩放150",
+  "executable": "D:\\BaiduSyncdisk\\Trae_Projects\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio\\FormulaStudio.exe",
+  "resource_root": "D:\\BaiduSyncdisk\\Trae_Projects\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio\\_internal",
+  "install_root": "D:\\BaiduSyncdisk\\Trae_Projects\\公式识别编辑软件\\FormulaStudio\\dist\\FormulaStudio",
+  "data_dir": "D:\\BaiduSyncdisk\\Trae_Projects\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\EXE缩放150",
   "target": "Windows 10/11 x64; Word 2013+（其他版本需实际验证）",
   "resources": {
     "assets/editor.html": true,
@@ -16,10 +16,6 @@
     "assets/mathlive/fonts/KaTeX_Main-Regular.woff2": true
   },
   "models": {
-    "pix2tex": {
-      "config.yaml": true,
-      "weights.pth": true
-    },
     "pix2text": {
       "config.json": true,
       "encoder_model.onnx": true,
@@ -31,28 +27,54 @@
   "office_xsl": "C:\\Program Files\\Microsoft Office\\Office15\\MML2OMML.XSL",
   "cambria_math": "Cambria Math",
   "editor_ready": true,
+  "cuda": {
+    "available": true,
+    "detail": "ONNX Runtime 1.23.2"
+  },
+  "gpu": {
+    "nvidia_smi": "C:\\Windows/System32\\nvidia-smi.EXE",
+    "name": "NVIDIA GeForce GTX 1650",
+    "driver_version": "610.62",
+    "compute_capability": 7.5,
+    "memory_total_mb": 4096,
+    "memory_free_mb": 2639,
+    "requirements": {
+      "min_driver": "527.41",
+      "recommended_driver": "570 及以上",
+      "compute_capability": "5.0–12.0",
+      "min_vram_mb": 1024
+    },
+    "cuda_provider": true,
+    "dlls": {
+      "cudart64_12.dll": true,
+      "cublas64_12.dll": true,
+      "cublasLt64_12.dll": true,
+      "cufft64_11.dll": true,
+      "cudnn64_9.dll": true
+    },
+    "verdict": "cuda",
+    "reasons": [],
+    "cuda_detail": "ONNX Runtime 1.23.2"
+  },
   "notes": [
     "编辑和本地识别不需要Office；Word结构化转换需Office转换文件。",
     "CUDA为可选外部环境，离线安装包默认CPU。",
     "清单存在仅证明组件可用，不等于其他Windows或Office版本已实测。"
   ],
-  "default_model": "pix2text",
+  "model": "pix2text",
   "visual_editor": true,
   "ocr_editor_sync": true,
   "office_conversion": true,
   "ocr": {
-    "pix2tex": {
-      "latex": "\\chi=\\mathcal{D}",
-      "seconds": 16.59
-    },
     "pix2text": {
       "latex": "\\mathbf { x } = \\mathbf { 2 }",
-      "seconds": 4.55
+      "seconds": 2.27,
+      "device": "cpu"
     }
   },
   "passed": true,
   "test_launch": {
-    "working_directory": "D:\\我的文档\\Trae-CN\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\EXE缩放150",
+    "working_directory": "D:\\BaiduSyncdisk\\Trae_Projects\\公式识别编辑软件\\FormulaStudio\\build\\compatibility-data\\EXE缩放150",
     "path": "C:\\Windows/System32;C:\\Windows",
     "developer_python_paths_removed": true,
     "hub_offline": true,

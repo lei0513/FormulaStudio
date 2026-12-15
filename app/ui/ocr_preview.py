@@ -4,23 +4,14 @@ from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,QUrl,Signal
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QSizePolicy,QScrollBar
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from app.latex_source import source_blocks
+from app.latex_source import source_blocks,displaylines_parts
 from app.ui.visual_editor import VisualEditor
 from app.runtime import resource_root
 
 def editor_source(value):
-    if not value.startswith(r'\displaylines{') or not value.endswith('}'):return value
-    import re
-    body=value[len(r'\displaylines{'):-1];depth=0;env=0;parts=[];start=0
-    for match in re.finditer(r'\\(?:begin|end)\{[^{}]+\}|\\[a-zA-Z]+|\\.|[{}]',body):
-        token=match[0]
-        if token.startswith(r'\begin{'):env+=1
-        elif token.startswith(r'\end{'):env-=1
-        elif token=='{':depth+=1
-        elif token=='}':depth-=1
-        elif token=='\\\\' and not depth and not env:
-            parts.append(body[start:match.start()]);start=match.end()
-    parts.append(body[start:]);return '\n\n'.join(part.strip() for part in parts)
+    parts=displaylines_parts(value)
+    if parts is None:return value
+    return '\n\n'.join(part.strip() for part in parts)
 
 class ComparisonImageLabel(QLabel):
     def __init__(self,text):

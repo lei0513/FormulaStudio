@@ -14,6 +14,7 @@ CONVERSION_MAP[r'\footnotesize']=MSTYLE_SIZES[r'\footnotesize']
 M = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
 NS = {'m': M}
 _APP_XSL_DIR=''
+_XSLT_CACHE={}
 
 def configure_office_directory(path):
     global _APP_XSL_DIR
@@ -28,6 +29,16 @@ def office_xsl(name):
     for root in roots:
         if (root / name).is_file(): return root / name
     raise RuntimeError('未找到 Office 转换文件，请安装 Office 或设置 FORMULA_STUDIO_XSL_DIR。')
+
+def office_transform(name):
+    """Reuse the compiled MML2OMML stylesheet instead of reparsing it per formula."""
+    path=office_xsl(name)
+    key=(str(path),path.stat().st_mtime_ns)
+    transform=_XSLT_CACHE.get(key)
+    if transform is None:
+        transform=E.XSLT(E.parse(str(path)))
+        _XSLT_CACHE.clear();_XSLT_CACHE[key]=transform
+    return transform
 
 def parse(xml):
     return E.fromstring(xml.encode('utf-8'), E.XMLParser(resolve_entities=False, no_network=True))
@@ -113,7 +124,7 @@ def latex_to_mathml(latex):
     return E.tostring(root,encoding='unicode')
 
 def latex_to_omml(latex):
-    transform = E.XSLT(E.parse(str(office_xsl('MML2OMML.XSL'))))
+    transform = office_transform('MML2OMML.XSL')
     mathml=parse(latex_to_mathml(latex))
     from app.converters.math_size import mark_sizes,restore_sizes
     size_pattern=mark_sizes(mathml)

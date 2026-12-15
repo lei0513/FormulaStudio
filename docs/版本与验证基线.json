@@ -1,0 +1,17 @@
+{
+  "product_version": "2.5.5",
+  "verified_version": "2.5.5",
+  "manual_version": "2.5.5",
+  "verified_scope": [
+    "正式 EXE 完整自测（CPU 识别、可视化编辑、Office 转换、Word 15.0 原生公式、CUDA 识别）",
+    "安装版完整自测（含空格与中文路径的安装、启动、卸载及用户数据保留）",
+    "EXE 在 125% 与 150% 缩放下的界面自测"
+  ],
+  "not_reverified": [
+    "安装版仅执行了 CPU 识别自测，未在安装目录上重复 CUDA 推理实测；CUDA 推理在 dist 目录的 EXE 中已实测",
+    "Windows 11、其他 Office 版本与 WPS 仍未实测",
+    "EXE 与安装器仍未数字签名",
+    "全局截图快捷键的强制占用依赖底层键盘钩子，已验证注册冲突识别与本机强制占用可用，未在多款占用同一组合键的第三方软件上逐一实测"
+  ],
+  "note": "tools/finalize_delivery.py 会校验 product_version 与 app.__version__ 一致、完整自测记录版本与 verified_version 一致、安装卸载记录来自同版本安装器、说明书 PDF 文件名与 manual_version 一致；升级版本号时必须同时更新本文件并重新实测。"
+}

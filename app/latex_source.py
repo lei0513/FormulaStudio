@@ -55,3 +55,22 @@ def source_blocks(text):
                 value=value[len(left):-len(right)].strip();break
         if value:result.append(value)
     return result
+
+def displaylines_parts(value):
+    """Split a \\displaylines{...} wrapper back into its top-level formulas.
+
+    Returns None when the value is not a displaylines wrapper, so callers can
+    keep plain multi-line sources untouched.
+    """
+    if not value.startswith(r'\displaylines{') or not value.endswith('}'):return None
+    body=value[len(r'\displaylines{'):-1];depth=0;env=0;parts=[];start=0;i=0
+    while i<len(body):
+        if body.startswith(r'\begin{',i):env+=1
+        elif body.startswith(r'\end{',i):env-=1
+        if body.startswith('\\\\',i) and depth==0 and env==0:
+            parts.append(body[start:i]);i+=2;start=i;continue
+        if body[i]=='{' and (i==0 or body[i-1]!='\\'):depth+=1
+        elif body[i]=='}' and (i==0 or body[i-1]!='\\'):depth-=1
+        i+=1
+    parts.append(body[start:])
+    return parts

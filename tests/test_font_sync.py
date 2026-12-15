@@ -9,7 +9,9 @@ from app.math_fonts import validate_math_font
 from app.clipboard import mathml_mime
 from app.word_export import export_docx
 from app.ui.main import MainWindow
+from office_support import requires_office
 
+@requires_office
 class FontSyncTests(unittest.TestCase):
     def test_rtf_preserves_math_alphabets(self):
         from app.math_rtf import math_rtf

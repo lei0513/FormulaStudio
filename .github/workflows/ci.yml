@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_DISABLE_SANDBOX: "1"
+      QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -c requirements-lock.txt PySide6_WebEngine==6.12.1.140 onnxruntime==1.23.2 ruff
+      - name: Compile sources and tests
+        run: python -m compileall -q app tools tests
+      - name: Lint for syntax errors and undefined names
+        run: ruff check .
+      - name: Unit tests (Office-dependent cases skip when Word is absent)
+        run: python -m unittest discover -s tests -v

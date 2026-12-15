@@ -1,6 +1,8 @@
 import unittest
 from app.converters.core import latex_to_mathml,latex_to_omml,parse,NS
+from office_support import requires_office
 
+@requires_office
 class EditorSlotTests(unittest.TestCase):
     def test_empty_slots_export_as_visible_squares_without_losing_structure(self):
         source=r'\begin{pmatrix}\placeholder{}&\placeholder{}\\\placeholder{}&a\end{pmatrix}'

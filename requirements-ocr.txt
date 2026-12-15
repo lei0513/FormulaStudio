@@ -1,5 +1,6 @@
 transformers>=4.37,<5
-onnxruntime-gpu>=1.22,<2
+# 1.24 起改为依赖 CUDA 13 运行库，与本文件固定的 CUDA 12.8 wheels 不兼容，故锁定上界
+onnxruntime-gpu>=1.22,<1.24
 huggingface-hub>=0.25,<1
 nvidia-cuda-runtime-cu12>=12.8,<12.9
 nvidia-cublas-cu12>=12.8,<12.9

@@ -1,5 +1,6 @@
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QWidget,QVBoxLayout,QFormLayout,QComboBox,QLineEdit,QCheckBox,QSpinBox,QPushButton,QHBoxLayout,QLabel,QPlainTextEdit
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QWidget,QVBoxLayout,QFormLayout,QComboBox,QLineEdit,QCheckBox,QSpinBox,QPushButton,QHBoxLayout,QLabel,QPlainTextEdit,QKeySequenceEdit
 from app.ocr.service import cuda_ready
 
 class SettingsCenter(QWidget):
@@ -12,6 +13,12 @@ class SettingsCenter(QWidget):
         self.device_hint=QLabel();self.device_hint.setWordWrap(True);form.addRow('CUDA 状态',self.device_hint)
         self.device.currentTextChanged.connect(self.refresh_device_hint);self.refresh_device_hint()
         self.auto_multiline=QCheckBox('默认自动分行');self.auto_multiline.setChecked(values['auto_multiline']);form.addRow('图片识别',self.auto_multiline)
+        self.hotkey=QKeySequenceEdit(QKeySequence(values['hotkey']));self.hotkey.setMaximumSequenceLength(1)
+        self.hotkey.setToolTip('点击后按下新的组合键；需包含 Ctrl/Alt/Shift/Win 之一，按键可为字母、数字或 F1–F24。')
+        form.addRow('区域截图快捷键',self.hotkey)
+        self.hotkey_force=QCheckBox('被其他程序占用时强制占用（拦截同名快捷键）');self.hotkey_force.setChecked(values['hotkey_force'])
+        form.addRow('快捷键冲突处理',self.hotkey_force)
+        self.hotkey_status=QLabel('启动时会检测快捷键是否被占用。');self.hotkey_status.setWordWrap(True);form.addRow('快捷键状态',self.hotkey_status)
         self.show_source=QCheckBox('默认展开LaTeX源码');self.show_source.setChecked(values['show_source']);form.addRow('公式编辑',self.show_source)
         self.restore_drafts=QCheckBox('启动时恢复编辑与识别代码草稿');self.restore_drafts.setChecked(values['restore_drafts']);form.addRow('内容恢复',self.restore_drafts)
         self.zoom=QSpinBox();self.zoom.setRange(75,400);self.zoom.setSuffix('%');self.zoom.setValue(values['editor_zoom']);form.addRow('编辑区显示缩放',self.zoom)
@@ -27,5 +34,8 @@ class SettingsCenter(QWidget):
         ready,detail=cuda_ready()
         if ready:self.device_hint.setText('CUDA 可用：'+detail+'。选择 cuda 后识别将使用 GPU。')
         else:self.device_hint.setText('CUDA 不可用：'+detail+'。选择 cuda 时识别会自动回退 CPU。')
+    def set_hotkey_status(self,text,error=False):
+        self.hotkey_status.setText(text)
+        self.hotkey_status.setStyleSheet('color:#a40000;font-weight:600' if error else 'color:#125b94')
     def values(self):
-        return dict(font=self.font.currentText().strip(),device=self.device.currentText(),auto_multiline=self.auto_multiline.isChecked(),show_source=self.show_source.isChecked(),restore_drafts=self.restore_drafts.isChecked(),editor_zoom=self.zoom.value(),model_dir=self.model_dir.text().strip(),office_xsl_dir=self.office_dir.text().strip())
+        return dict(font=self.font.currentText().strip(),device=self.device.currentText(),auto_multiline=self.auto_multiline.isChecked(),show_source=self.show_source.isChecked(),restore_drafts=self.restore_drafts.isChecked(),editor_zoom=self.zoom.value(),model_dir=self.model_dir.text().strip(),office_xsl_dir=self.office_dir.text().strip(),hotkey=self.hotkey.keySequence().toString(),hotkey_force=self.hotkey_force.isChecked())

@@ -8,7 +8,9 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from app.ui.main import MainWindow
 from docx_helpers import extract_docx
 from app.ocr.results import formula_blocks
+from office_support import requires_office
 
+@requires_office
 class OcrWordExportTests(unittest.TestCase):
     def test_comments_and_multiple_formulas(self):
         self.assertEqual(formula_blocks('% 公式组一\n\\frac{1}{2}\n\nx^2\n\n% 公式组二\ny^2'),[r'\frac{1}{2}','x^2','y^2'])

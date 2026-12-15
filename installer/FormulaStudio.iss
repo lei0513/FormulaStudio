@@ -1,4 +1,4 @@
-#define AppVersion "2.5.3"
+#define AppVersion "2.5.5"
 [Setup]
 AppId={{961B0A55-7CD7-4AE5-AC54-975611FAC643}
 AppName=Formula Studio

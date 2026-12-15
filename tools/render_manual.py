@@ -6,7 +6,11 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QUrl,QTimer
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtGui import QPageLayout,QPageSize
-root=Path(__file__).resolve().parents[1];target=root/'docs/FormulaStudio-2.5.0-使用说明书.pdf'
+root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root))
+from app import __version__
+target=root/'docs'/f'FormulaStudio-{__version__}-使用说明书.pdf'
+target.parent.mkdir(parents=True,exist_ok=True)
 app=QApplication([]);view=QWebEngineView();result={'ok':False}
 def loaded(ok):
     if not ok:app.quit();return

@@ -9,7 +9,9 @@ from PySide6.QtWidgets import QApplication,QPushButton
 from PySide6.QtGui import QShortcut
 from app.ui.main import MainWindow
 from docx_helpers import extract_docx
+from office_support import requires_office
 
+@requires_office
 class EditorWordTests(unittest.TestCase):
     def setUp(self):
         self.app=QApplication.instance() or QApplication([])

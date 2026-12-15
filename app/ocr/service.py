@@ -84,16 +84,42 @@ def normalize_image(image):
 
 def segment_image(image, gap=None):
     """Split separated formula rows, scaling the gap to visible glyph height."""
-    from statistics import median
     gray=ImageOps.grayscale(normalize_image(image))
     if gray.width*gray.height>40_000_000: raise ValueError('图片超过 4000 万像素，请裁剪后再试')
-    px=gray.load(); occupied=[]
-    for y in range(gray.height):
-        if sum(px[x,y]<200 for x in range(gray.width))>=2: occupied.append(y)
-    if not occupied: return []
+    try:
+        import numpy as np
+    except ImportError:
+        return _segment_boxes(gray.load(),gray.width,gray.height,gap)
+    ink=np.asarray(gray)<200
+    occupied=np.flatnonzero(ink.sum(axis=1)>=2)
+    if occupied.size==0:return []
+    if gap is None:gap=_estimated_gap(occupied)
+    boxes=[];start=0
+    for stop in [*np.flatnonzero(np.diff(occupied)>gap).tolist(),occupied.size-1]:
+        top=int(occupied[start]);bottom=int(occupied[stop])
+        columns=np.flatnonzero(ink[top:bottom+1].any(axis=0))
+        boxes.append((max(0,int(columns[0])-8),max(0,top-8),min(gray.width,int(columns[-1])+9),min(gray.height,bottom+9)))
+        start=stop+1
+    return boxes
+
+def _estimated_gap(occupied):
+    """Estimate text size from contiguous ink bands, excluding thin fraction bars."""
+    from statistics import median
+    bands=[];start=previous=int(occupied[0])
+    for value in occupied[1:].tolist():
+        if value-previous>1:
+            if previous-start+1>=3:bands.append(previous-start+1)
+            start=value
+        previous=value
+    if previous-start+1>=3:bands.append(previous-start+1)
+    return max(6,round(median(bands)*0.8)) if bands else 6
+
+def _segment_boxes(px,width,height,gap):
+    """Pure-Python fallback for environments without NumPy."""
+    occupied=[y for y in range(height) if sum(px[x,y]<200 for x in range(width))>=2]
+    if not occupied:return []
     if gap is None:
-        # Estimate text size from contiguous ink bands, excluding thin fraction
-        # bars. This prevents high-DPI fractions being split at a fixed 14px gap.
+        from statistics import median
         bands=[];a=b=occupied[0]
         for y in occupied[1:]:
             if y-b>1:
@@ -102,15 +128,15 @@ def segment_image(image, gap=None):
             b=y
         if b-a+1>=3:bands.append(b-a+1)
         gap=max(6,round(median(bands)*0.8)) if bands else 6
-    groups=[]; start=last=occupied[0]
+    groups=[];start=last=occupied[0]
     for y in occupied[1:]:
-        if y-last>gap: groups.append((start,last)); start=y
+        if y-last>gap:groups.append((start,last));start=y
         last=y
     groups.append((start,last))
     boxes=[]
     for a,b in groups:
-        xs=[x for x in range(gray.width) if any(px[x,y]<200 for y in range(a,b+1))]
-        boxes.append((max(0,min(xs)-8),max(0,a-8),min(gray.width,max(xs)+9),min(gray.height,b+9)))
+        xs=[x for x in range(width) if any(px[x,y]<200 for y in range(a,b+1))]
+        boxes.append((max(0,min(xs)-8),max(0,a-8),min(width,max(xs)+9),min(height,b+9)))
     return boxes
 
 def recognize(image,device='cpu',model_dir='models'):

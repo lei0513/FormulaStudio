@@ -1,9 +1,11 @@
 """Create and verify a portable release, including every installed file."""
-import hashlib,json
+import hashlib,json,sys
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 root=Path(__file__).resolve().parents[1];source=root/'dist/FormulaStudio'
-target=root/'dist/交付包/FormulaStudio-2.5.3-Windows-x64-Portable.zip'
+sys.path.insert(0,str(root))
+from app import __version__
+target=root/'dist/交付包'/f'FormulaStudio-{__version__}-Windows-x64-Portable.zip'
 target.parent.mkdir(exist_ok=True)
 files=sorted(p for p in source.rglob('*') if p.is_file())
 with ZipFile(target,'w',ZIP_DEFLATED,compresslevel=4) as z:

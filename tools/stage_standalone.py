@@ -2,10 +2,13 @@
 import hashlib,json,shutil,subprocess,sys
 from pathlib import Path
 root=Path(__file__).resolve().parents[1];target=root/'dist/FormulaStudio'
+sys.path.insert(0,str(root))
+from app import __version__
+manual_version=json.loads((root/'docs/版本与验证基线.json').read_text(encoding='utf-8'))['manual_version']
 assert (target/'FormulaStudio.exe').is_file(),'Build the EXE first'
 shutil.copytree(root/'models',target/'models',dirs_exist_ok=True,ignore=shutil.ignore_patterns('.cache','*.lock','*.partial','__pycache__'))
 shutil.copy2(root/'assets/help/index.html',target/'使用说明书.html')
-shutil.copy2(root/'docs/FormulaStudio-2.5.0-使用说明书.pdf',target/'使用说明书.pdf')
+shutil.copy2(root/'docs'/f'FormulaStudio-{manual_version}-使用说明书.pdf',target/'使用说明书.pdf')
 subprocess.run([sys.executable,str(root/'tools/collect_notices.py')],check=True,cwd=root)
 manifest=[]
 for path in sorted(target.rglob('*')):

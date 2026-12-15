@@ -2,7 +2,9 @@
 import json,os,subprocess,sys,time
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-setup=root/'dist/交付包/FormulaStudio-2.5.0-Windows-x64-Offline-Setup.exe'
+sys.path.insert(0,str(root))
+from app import __version__
+setup=root/'dist/交付包'/f'FormulaStudio-{__version__}-Windows-x64-Offline-Setup.exe'
 target=root/'build/兼容性测试/安装 目录 & Unicode'
 assert target.resolve().is_relative_to((root/'build').resolve())
 assert not target.exists(),'Refusing to overwrite an existing installation test'

@@ -3,12 +3,13 @@ import logging
 import shutil
 import tempfile
 from pathlib import Path
+from app.hotkey import DEFAULT as DEFAULT_HOTKEY,normalize as normalize_hotkey
 from app.runtime import default_model_dir
 
 class Settings:
     def __init__(self,path):
         self.path=Path(path)
-        self.values=dict(font='Cambria Math',device='cpu',model_dir=str(default_model_dir()),auto_multiline=True,show_source=True,restore_drafts=True,editor_zoom=200,office_xsl_dir='')
+        self.values=dict(font='Cambria Math',device='cpu',model_dir=str(default_model_dir()),auto_multiline=True,show_source=True,restore_drafts=True,editor_zoom=200,office_xsl_dir='',hotkey=DEFAULT_HOTKEY,hotkey_force=False,hotkey_checked=False)
         self.warning=''
         if self.path.exists():
             try:
@@ -18,10 +19,13 @@ class Settings:
                 for key,value in saved.items():
                     if key not in self.values:continue
                     valid=isinstance(value,str) and bool(value.strip())
-                    if key in ('auto_multiline','show_source','restore_drafts'):valid=type(value) is bool
+                    if key in ('auto_multiline','show_source','restore_drafts','hotkey_force','hotkey_checked'):valid=type(value) is bool
                     elif key=='editor_zoom':valid=type(value) is int and 75<=value<=400
                     elif key=='office_xsl_dir':valid=isinstance(value,str)
                     elif key=='device':valid=value in ('cpu','cuda')
+                    elif key=='hotkey':
+                        try:value=normalize_hotkey(value)
+                        except ValueError:valid=False
                     if valid:self.values[key]=value.strip() if isinstance(value,str) else value
                     else:invalid.append(key)
                 if invalid:raise ValueError('无效设置项：'+', '.join(invalid))
