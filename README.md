@@ -1,5 +1,7 @@
 # Formula Studio V2.5.5
 
+[V2.5.7 工程文档与验收记录](docs/V2.5.7-工程文档.md)
+
 作者：ZJL　EMail：zjlchn@qq.com
 
 Windows 本地公式编辑、图片识别与 Word 原生公式转换工具。原工程保存在上一级“第1版”，本目录为第2版最终工程。
