@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_data_files,collect_dynamic_libs,coll
 root=Path(SPECPATH)
 datas=[(str(root/'assets'),'assets')]
 binaries=[]
-hidden=['transformers.models.deit','transformers.models.vision_encoder_decoder','transformers.processing_utils','win32com.client','pythoncom','pywintypes']
+hidden=['transformers.models.deit','transformers.models.vision_encoder_decoder','transformers.processing_utils','win32com.client','pythoncom','pywintypes','win32api','win32event','win32file','win32pipe','win32security','app.capture','app.service.engine','app.service.pipe','app.service.dispatch','app.service.protocol']
 for package in ('transformers','tokenizers','latex2mathml'):
     datas+=collect_data_files(package)
 # The CUDA 12.8 runtime ships as nvidia wheels; keep their site-packages layout so

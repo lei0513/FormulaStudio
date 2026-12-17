@@ -19,7 +19,9 @@ class OcrPreviewTests(unittest.TestCase):
                 w.set_image(Image.new('RGB',(80,40),'white'))
                 source='+'.join(['x^{2}']*35)
                 w.show_ocr_result(source)
-                p=w.ocr_preview;self.wait_for(lambda:p.rendered_source==source)
+                p=w.ocr_preview
+                self.assertEqual(p.horizontal_scroll.maximum(),0)
+                self.wait_for(lambda:p.rendered_source==source)
                 self.wait_for(lambda:p.horizontal_scroll.maximum()>0)
                 p.horizontal_scroll.setValue(p.horizontal_scroll.maximum())
                 # MathLive applies scrolling during its next animation frame.

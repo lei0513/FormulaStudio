@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from lxml import etree as E
-from PySide6.QtWidgets import QApplication,QPushButton
+from PySide6.QtWidgets import QApplication,QPushButton,QMessageBox
 from PySide6.QtGui import QShortcut
 from app.ui.main import MainWindow
 from docx_helpers import extract_docx
@@ -66,7 +66,8 @@ class EditorWordTests(unittest.TestCase):
         with patch('app.ui.main.QFileDialog.getSaveFileName',return_value=(str(target),'')),patch('app.converters.core.office_xsl',side_effect=RuntimeError('No Office')):
             self.w.export_formula()
         self.assertIn('math',E.fromstring(target.read_bytes()).tag)
-    def test_ocr_result_sent_to_editor(self):
+    @patch('app.ui.main.QMessageBox.question',return_value=QMessageBox.Yes)
+    def test_ocr_result_sent_to_editor(self,question):
         self.w.ocr_result.setPlainText('x=2')
         self.w.use_ocr()
         self.assertEqual(self.w.editor.toPlainText(),'x=2')

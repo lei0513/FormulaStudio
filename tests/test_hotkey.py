@@ -79,6 +79,47 @@ class HotkeyWindowTests(unittest.TestCase):
                 self.assertTrue(window.isVisible())
                 self.assertFalse(window.capture_pending)
             finally:self.close(window)
+
+    def test_native_and_forwarded_shortcuts_hide_the_desktop(self):
+        import ctypes
+        from ctypes.wintypes import MSG
+        from PySide6.QtCore import QCoreApplication
+        from app.hotkey import WM_HOTKEY
+        with tempfile.TemporaryDirectory() as folder:
+            window = self.window(folder)
+            try:
+                window.capture_message = 0xC001
+                modifiers, key = parse(window.hotkey_text)
+                for forwarded in (False, True):
+                    with self.subTest(forwarded=forwarded), patch.object(window, 'show_capture'):
+                        window.show()
+                        window.hotkey = not forwarded
+                        message = MSG()
+                        if forwarded:
+                            message.message = window.capture_message
+                            message.wParam, message.lParam = modifiers, key
+                        else:
+                            message.message = WM_HOTKEY
+                            message.wParam = window.hotkey_id
+                        self.assertEqual(window.nativeEvent(b'windows_generic_MSG', ctypes.addressof(message)),
+                                         (True, 0))
+                        QCoreApplication.processEvents()
+                        self.assertFalse(window.isVisible())
+                        self.assertTrue(window.capture_pending)
+                        window.capture_closed()
+            finally:self.close(window)
+
+    def test_running_word_engine_owns_the_shortcut_without_conflict(self):
+        with tempfile.TemporaryDirectory() as folder:
+            window = self.window(folder)
+            try:
+                with patch('app.hotkey.register', return_value=(False, '占用')), patch(
+                        'app.hotkey.engine_owns_shortcut', return_value=True), patch('app.hotkey.ForcedHotkey') as hook:
+                    ok, _ = window.apply_hotkey(window.hotkey_text, force=True)
+                self.assertTrue(ok)
+                self.assertTrue(window.hotkey_retry.isActive())
+                hook.assert_not_called()
+            finally:self.close(window)
     def test_capture_result_is_recognized_without_using_the_button(self):
         from PySide6.QtCore import QCoreApplication
         from PIL import Image

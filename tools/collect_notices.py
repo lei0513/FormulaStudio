@@ -1,7 +1,9 @@
 """Preserve installed third-party license files beside the packaged app."""
-import importlib.metadata as md,json,shutil
+import importlib.metadata as md,json,os,shutil
 from pathlib import Path
-root=Path(__file__).resolve().parents[1];target=root/'dist/FormulaStudio/THIRD_PARTY_NOTICES';target.mkdir(parents=True,exist_ok=True)
+root=Path(__file__).resolve().parents[1]
+target=Path(os.environ.get('FORMULA_STUDIO_DIST', root/'dist/FormulaStudio'))/'THIRD_PARTY_NOTICES'
+target.mkdir(parents=True,exist_ok=True)
 items=[]
 for dist in md.distributions():
     name=dist.metadata.get('Name','unknown');files=[]

@@ -36,6 +36,7 @@ class OcrFormulaPreview(QWidget):
         row.addStretch();refresh=QPushButton('刷新公式');refresh.clicked.connect(self.render);row.addWidget(refresh)
         self.editor=VisualEditor(self);self.editor.setMinimumSize(180,180);layout.addWidget(self.editor,1)
         self.horizontal_scroll=QScrollBar(Qt.Horizontal,self);self.horizontal_scroll.setToolTip('左右拖动，查看较长公式')
+        self.horizontal_scroll.setRange(0,0)
         self.horizontal_scroll.setSingleStep(24)
         self.horizontal_scroll.valueChanged.connect(self.editor.scroll_to);layout.addWidget(self.horizontal_scroll)
         self.scroll_timer=QTimer(self);self.scroll_timer.setInterval(150);self.scroll_timer.timeout.connect(self._update_scroll);self.scroll_timer.start()
@@ -52,6 +53,9 @@ class OcrFormulaPreview(QWidget):
         else:self.status.setText('离线预览加载失败，请检查 assets 目录')
     def set_source(self,text):
         self._needs_sync=True;self.editor.invalidate()
+        self.horizontal_scroll.blockSignals(True)
+        try:self.horizontal_scroll.setRange(0,0)
+        finally:self.horizontal_scroll.blockSignals(False)
         self._source=text
         self._revision+=1;self.timer.start()
     def _edited(self,value):
@@ -85,9 +89,10 @@ class OcrFormulaPreview(QWidget):
             else:self.status.setText('预览超时，请点击“刷新预览”重试')
         self.web.page().runJavaScript('JSON.stringify(window.ocrRenderStatus)',received)
     def _update_scroll(self):
-        if self.stopped or not self.isVisible() or not self.editor.ready:return
+        if self.stopped or self._needs_sync or not self.isVisible() or not self.editor.ready:return
+        revision=self._revision
         def received(info):
-            if self.stopped:return
+            if self.stopped or revision!=self._revision:return
             bar=self.horizontal_scroll;bar.blockSignals(True)
             try:
                 bar.setRange(0,int(info['max']));bar.setPageStep(int(info['width']))

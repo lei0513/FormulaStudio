@@ -1,4 +1,7 @@
 transformers>=4.37,<5
+# torch/torchvision 仅用于 transformers 的视觉处理器（识别推理仍由 onnxruntime 完成），CPU 版即可
+torch==2.7.1
+torchvision==0.22.1
 # 1.24 起改为依赖 CUDA 13 运行库，与本文件固定的 CUDA 12.8 wheels 不兼容，故锁定上界
 onnxruntime-gpu>=1.22,<1.24
 huggingface-hub>=0.25,<1

@@ -1,12 +1,15 @@
 """Local-only OCR adapter for the bundled Pix2Text model. Model deployment is a separate explicit operation."""
 import os
+import threading
 from pathlib import Path
 from PIL import Image, ImageOps
 
 MODEL='pix2text'
 _CACHE={}
+_CUDA_FALLBACKS=set()
 _NOTICES=[]
 _PRELOADED=False
+_LOAD_LOCK=threading.Lock()
 os.environ.setdefault('NO_ALBUMENTATIONS_UPDATE','1')
 os.environ.setdefault('HF_HUB_OFFLINE','1')
 os.environ.setdefault('TRANSFORMERS_OFFLINE','1')
@@ -68,7 +71,9 @@ def _onnx_sessions(folder,device):
         try:
             encoder=ort.InferenceSession(str(folder/'encoder_model.onnx'),providers=['CUDAExecutionProvider'])
             decoder=ort.InferenceSession(str(folder/'decoder_model.onnx'),providers=['CUDAExecutionProvider'])
-            return (encoder,decoder),'cuda'
+            if all('CUDAExecutionProvider' in session.get_providers() for session in (encoder,decoder)):
+                return (encoder,decoder),'cuda'
+            _notice('CUDA 执行提供器未启用，已自动改用 CPU')
         except Exception as exc:_notice(f'CUDA 执行提供器初始化失败，已自动改用 CPU：{_reason(exc)}')
     encoder=ort.InferenceSession(str(folder/'encoder_model.onnx'),providers=['CPUExecutionProvider'])
     decoder=ort.InferenceSession(str(folder/'decoder_model.onnx'),providers=['CPUExecutionProvider'])
@@ -139,7 +144,15 @@ def _segment_boxes(px,width,height,gap):
         boxes.append((max(0,min(xs)-8),max(0,a-8),min(width,max(xs)+9),min(height,b+9)))
     return boxes
 
-def recognize(image,device='cpu',model_dir='models'):
+def _load(device, folder):
+    from transformers import TrOCRProcessor
+    processor=TrOCRProcessor.from_pretrained(str(folder),local_files_only=True)
+    (encoder,decoder),device=_onnx_sessions(folder,device)
+    import json
+    config=json.loads((folder/'config.json').read_text())
+    return processor,encoder,decoder,config,device
+
+def _sessions(device, model_dir):
     root=Path(model_dir).resolve()
     if device not in ('cpu','cuda'): raise ValueError('设备应为 cpu 或 cuda')
     folder=root/MODEL
@@ -147,19 +160,37 @@ def recognize(image,device='cpu',model_dir='models'):
         from app.runtime import default_model_dir
         raise RuntimeError(f'{MODEL} 本地模型未部署。指定目录：{folder}；默认目录：{default_model_dir()/MODEL}。请运行“下载识别模型.bat”下载模型，或在“系统设置”中指定包含 pix2text 模型的目录。')
     try:
-        device=resolve_device(device)
-        key=(device,str(root))
-        if key not in _CACHE:
-            from transformers import TrOCRProcessor
-            processor=TrOCRProcessor.from_pretrained(str(folder),local_files_only=True)
-            (encoder,decoder),device=_onnx_sessions(folder,device)
-            key=(device,str(root))
-            import json
-            config=json.loads((folder/'config.json').read_text())
-            _CACHE[key]=(processor,encoder,decoder,config)
+        root_key = str(root)
+        with _LOAD_LOCK:
+            if device == 'cuda' and root_key in _CUDA_FALLBACKS and ('cpu', root_key) in _CACHE:
+                _notice('CUDA 会话不可用，已自动改用 CPU')
+                return 'cpu', _CACHE['cpu', root_key]
+            resolved = resolve_device(device)
+            key = resolved, root_key
+            if key not in _CACHE:
+                processor, encoder, decoder, config, actual = _load(resolved, folder)
+                key = actual, root_key
+                _CACHE[key] = (processor, encoder, decoder, config)
+                if resolved == 'cuda' and actual == 'cpu':
+                    _CUDA_FALLBACKS.add(root_key)
+            return key[0], _CACHE[key]
+    except ImportError as exc: raise RuntimeError('缺少 OCR 依赖，请安装 requirements-ocr.txt：'+str(exc)) from exc
+
+def prepare(device='cpu',model_dir='models'):
+    """Load the processor and ONNX sessions without running an inference."""
+    return _sessions(device, model_dir)[0]
+
+def unload():
+    """Release cached sessions so an idle engine gives its memory back."""
+    with _LOAD_LOCK:
+        _CACHE.clear()
+        _CUDA_FALLBACKS.clear()
+
+def recognize(image,device='cpu',model_dir='models'):
+    _, (processor, encoder, decoder, config) = _sessions(device, model_dir)
+    try:
         rgb=normalize_image(image)
         import numpy as np
-        processor,encoder,decoder,config=_CACHE[key]
         pixels=processor(images=rgb,return_tensors='np').pixel_values.astype(np.float32)
         hidden=encoder.run(None,{'pixel_values':pixels})[0]
         ids=np.array([[config['decoder_start_token_id']]],dtype=np.int64)
