@@ -42,6 +42,8 @@ class VisualEditor(QWebEngineView):
     def _changed(self,value,revision):
         if revision==self._revision:self.latexChanged.emit(value)
     def set_editable(self,value):self._run('mf.inert='+json.dumps(not bool(value)))
+    @property
+    def revision(self):return self._revision
     def invalidate(self):
         self._revision+=1;self.set_editable(False)
     def insert(self,value):self._run('editorApi.insert('+json.dumps(value)+')')

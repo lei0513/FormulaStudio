@@ -1,12 +1,13 @@
-import io
 import json
 import logging
 from pathlib import Path
-from PySide6.QtCore import Qt, QTimer, QThread, Signal, QUrl, QByteArray,QEvent
-from PySide6.QtGui import QKeySequence, QPixmap, QPainter, QColor, QShortcut, QFontDatabase, QFont,QDesktopServices,QIcon
-from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QTabWidget,QPushButton,QPlainTextEdit,QLabel,QFileDialog,QMessageBox,QComboBox,QLineEdit,QCheckBox,QSystemTrayIcon,QMenu,QStyle,QRubberBand,QToolButton,QGroupBox)
+from PySide6.QtCore import Qt, QTimer, QThread, Signal, QUrl, QEvent
+from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut, QFontDatabase, QFont,QDesktopServices,QIcon
+from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QTabWidget,QPushButton,QPlainTextEdit,QLabel,QFileDialog,QMessageBox,QComboBox,QLineEdit,QCheckBox,QSystemTrayIcon,QMenu,QStyle,QToolButton,QGroupBox)
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PIL import Image
+from PIL.ImageQt import ImageQt
+from app.capture import Capture
 from app.settings import Settings
 from app.word_export import export_docx,omml_document
 from app.ocr.service import recognize,recognize_many,normalize_image,cuda_ready,clear_notices,pop_notices
@@ -15,7 +16,9 @@ from app.clipboard import mathml_mime,mathml_document
 from app.ui.symbol_panel import SymbolPanel
 from app.ui.visual_editor import VisualEditor
 from app.ui.ocr_preview import OcrFormulaPreview,ComparisonImageLabel
-from app.drafts import load_draft,save_draft
+from app.document_state import Document
+from app.drafts import Draft
+from app.file_io import Conflict, contents, version, save_text
 from app.latex_source import displaylines_parts
 from app import __version__,hotkey
 from app.runtime import resource_root,user_data_dir,install_root,manual_path,resolve_model_dir,model_dir_ready
@@ -34,36 +37,13 @@ class Worker(QThread):
         try: self.done.emit(self.fn())
         except Exception as exc: self.failed.emit(str(exc))
 
-class Capture(QWidget):
-    captured=Signal(object)
-    def __init__(self):
-        super().__init__(); self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Tool)
-        screen=QApplication.screenAt(__import__('PySide6').QtGui.QCursor.pos()) or QApplication.primaryScreen()
-        self.shot=screen.grabWindow(0); self.setGeometry(screen.geometry())
-        self.rubber=QRubberBand(QRubberBand.Rectangle,self); self.origin=None
-        self.setCursor(Qt.CrossCursor)
-    def paintEvent(self,event):
-        p=QPainter(self); p.drawPixmap(self.rect(),self.shot); p.fillRect(self.rect(),QColor(0,0,0,70))
-    def mousePressEvent(self,event):
-        from PySide6.QtCore import QRect
-        self.origin=event.position().toPoint(); self.rubber.setGeometry(QRect(self.origin,self.origin)); self.rubber.show()
-    def mouseMoveEvent(self,event):
-        from PySide6.QtCore import QRect
-        if self.origin is not None: self.rubber.setGeometry(QRect(self.origin,event.position().toPoint()).normalized())
-    def mouseReleaseEvent(self,event):
-        rect=self.rubber.geometry(); ratio=self.shot.devicePixelRatio()
-        if rect.width()>3 and rect.height()>3:
-            from PySide6.QtCore import QBuffer,QIODevice
-            out=QByteArray(); buf=QBuffer(out); buf.open(QIODevice.WriteOnly)
-            self.shot.copy(int(rect.x()*ratio),int(rect.y()*ratio),int(rect.width()*ratio),int(rect.height()*ratio)).save(buf,'PNG')
-            self.captured.emit(Image.open(io.BytesIO(bytes(out))).copy())
-        self.close()
-    def keyPressEvent(self,event):
-        if event.key()==Qt.Key_Escape: self.close()
-
 class MainWindow(QMainWindow):
-    def __init__(self,data_dir=None):
+    capture_shortcut = Signal()
+
+    def __init__(self,data_dir=None,insert_mode=False,insert_result=None):
         super().__init__()
+        self.insert_mode=insert_mode
+        self.insert_result=insert_result
         # The offscreen Qt platform does not enumerate Windows system fonts.
         if not QFontDatabase.families():
             import os
@@ -98,11 +78,20 @@ class MainWindow(QMainWindow):
         if self._model_notice:
             self.font_notice=(self.font_notice+' ' if self.font_notice else '')+self._model_notice
         self.closed=False
+        self.document=Document()
+        self.review=Document()
+        self.recognition_id=0
         self.worker=None; self.image=None; self.capture=None; self.preview_ready=False
         self.capture_image=False
         self.hotkey_text=self.settings.values['hotkey']; self.hotkey=False; self.hotkey_id=1; self.forced_hotkey=None
+        self.capture_message = 0
         self.tabs=QTabWidget(); self.setCentralWidget(self.tabs)
-        self.editor_page(); self.ocr_page(); self.settings_page()
+        self.editor_page()
+        if not self.insert_mode:
+            self.ocr_page(); self.settings_page()
+        else:
+            self.setWindowTitle('插入公式到 Word · Formula Studio')
+            self.resize(980,700)
         self.setStyleSheet('QMainWindow,QWidget{background:#f1f1f1;color:#202020;font-size:13px} QPushButton,QToolButton{background:#fafafa;border:1px solid #bcbcbc;border-radius:2px;padding:5px 8px} QPushButton:hover,QToolButton:hover{background:#e5eff9;border-color:#6094c1} QPlainTextEdit,QLineEdit{background:white;border:1px solid #bbb} QTabBar::tab{padding:7px 18px} QTabBar::tab:selected{background:white;color:#125b94} QGroupBox{margin-top:7px} QMenu{background:white}')
         self.timer=QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(350); self.timer.timeout.connect(self.render)
         self.editor.textChanged.connect(self.timer.start)
@@ -113,17 +102,33 @@ class MainWindow(QMainWindow):
         self._editing_source=False
         QApplication.instance().focusChanged.connect(self.editor_focus_changed)
         self.build_editor_menu()
-        if self.settings.values['restore_drafts']:
-            self.editor.setPlainText(load_draft(self.data_dir/'draft.tex'))
-            self.ocr_result.setPlainText(load_draft(self.data_dir/'ocr_draft.tex'))
-        for key,fn in [('Ctrl+Shift+L',self.copy_latex),('Ctrl+Shift+W',self.copy_current_word),('Ctrl+O',self.open_image)]:
+        if not self.insert_mode:
+            restore=self.settings.values['restore_drafts']
+            self.edit_slot=Draft(self.data_dir/'draft.tex',restore)
+            self.ocr_slot=Draft(self.data_dir/'ocr_draft.tex',restore)
+            self.previous_slot=Draft(self.data_dir/'previous-draft.tex')
+            self.editor.setPlainText(self.edit_slot.text)
+            self.ocr_result.setPlainText(self.ocr_slot.text)
+        shortcuts=[('Ctrl+Shift+L',self.copy_latex),('Ctrl+Shift+W',self.copy_current_word)]
+        if not self.insert_mode:
+            shortcuts.append(('Ctrl+O',self.open_image))
+        for key,fn in shortcuts:
             shortcut=QShortcut(QKeySequence(key),self); shortcut.activated.connect(lambda f=fn:self.guard(f))
-        self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.SP_ComputerIcon),self)
-        menu=QMenu(self); menu.addAction('显示窗口',self.showNormal); menu.addAction('截图识别',self.start_capture); menu.addAction('退出',self.close)
-        self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal()); self.tray.show()
+        if not self.insert_mode:
+            self.tray=QSystemTrayIcon(self.style().standardIcon(QStyle.SP_ComputerIcon),self)
+            menu=QMenu(self); menu.addAction('显示窗口',self.showNormal); menu.addAction('截图识别',self.start_capture); menu.addAction('退出',self.close)
+            self.tray.setContextMenu(menu); self.tray.activated.connect(lambda reason:self.showNormal()); self.tray.show()
         self.statusBar().showMessage('本地模式 · 公式识别结果请人工核对')
+        if not self.insert_mode:
+            failures=[str(slot.path) for slot in (self.edit_slot,self.ocr_slot,self.previous_slot) if slot.error]
+            if failures:self.statusBar().showMessage('无法读取或备份，已保护原文件：'+'、'.join(failures))
         QApplication.instance().installEventFilter(self)
-        self.initialise_hotkey()
+        if not self.insert_mode:
+            self.capture_message = hotkey.capture_message()
+            self.capture_shortcut.connect(self.start_capture, Qt.QueuedConnection)
+            self.hotkey_retry = QTimer(self, interval=1500)
+            self.hotkey_retry.timeout.connect(self.reclaim_hotkey)
+            self.initialise_hotkey()
 
     def page(self,title):
         w=QWidget(); layout=QVBoxLayout(w); layout.setContentsMargins(18,18,18,18); self.tabs.addTab(w,title); return layout
@@ -167,19 +172,31 @@ class MainWindow(QMainWindow):
     def apply_hotkey(self,text,force=False):
         self.release_hotkey()
         self.hotkey_text=text
-        ok,detail=hotkey.register(self.winId(),self.hotkey_id,text)
+        hwnd = self.winId()
+        hotkey.mark_capture_window(hwnd, 'desktop', text, True)
+        ok,detail=hotkey.register(hwnd,self.hotkey_id,text)
         self.hotkey=ok
         if ok:return True,''
+        if hotkey.engine_owns_shortcut(text):
+            self.hotkey_retry.start()
+            return True, 'Word 引擎持有快捷键，由桌面编辑器截图'
         if force:
             try:
-                self.forced_hotkey=hotkey.ForcedHotkey(text,lambda:QTimer.singleShot(0,self.start_capture))
+                self.forced_hotkey=hotkey.ForcedHotkey(text,self.capture_shortcut.emit)
                 self.forced_hotkey.start()
                 return True,'已强制占用，并拦截其他程序的同名快捷键'
             except OSError as exc:
                 self.forced_hotkey=None
                 detail+='；强制占用失败：'+str(exc)
         return False,detail
+
+    def reclaim_hotkey(self):
+        if not hotkey.engine_owns_shortcut(self.hotkey_text):
+            self.initialise_hotkey()
+
     def release_hotkey(self):
+        self.hotkey_retry.stop()
+        hotkey.mark_capture_window(self.winId(), 'desktop', self.hotkey_text, False)
         if self.forced_hotkey is not None:
             try:self.forced_hotkey.stop()
             finally:self.forced_hotkey=None
@@ -192,6 +209,7 @@ class MainWindow(QMainWindow):
         button.setText(f'区域截图 {self.hotkey_text}')
         button.setToolTip(f'{self.hotkey_text}：隐藏主窗口后拖选公式区域，松开鼠标自动识别。')
     def source_changed(self):
+        self.document.change(self.editor.toPlainText())
         if not self._visual_update:
             self._source_dirty=True;self.visual.invalidate();self.source_timer.start()
     def editor_focus_changed(self,old,new):
@@ -199,9 +217,20 @@ class MainWindow(QMainWindow):
         elif new is self.visual or (new is not None and self.visual.isAncestorOf(new)):self._editing_source=False
     def source_active(self):return self.editor.hasFocus() or self._editing_source
     def copy_current_word(self):
+        self._copy_request=None
         if not self.visual.ready or self.source_timer.isActive() or self.source_active():return self.copy_word()
+        snapshot=self.document.snapshot()
+        request=self._copy_request=object()
+        render_revision=self.visual.revision
         def copied(value):
-            if self.closed:return
+            if self.closed or request is not self._copy_request:return
+            if self.document.identity!=snapshot[0] or self.visual.revision!=render_revision:return
+            # A queued MathLive edit may arrive immediately before its own snapshot.
+            if self.document.snapshot()!=snapshot:
+                parts=displaylines_parts(value)
+                if self.document.text!=('\n\n'.join(parts) if parts is not None else value):return
+                self.guard(self.copy_word)
+                return
             self.visual_changed(value);self.guard(self.copy_word)
         self.visual.snapshot(copied)
     def insert_structure(self,value):
@@ -230,14 +259,30 @@ class MainWindow(QMainWindow):
         try:self.editor.setPlainText(value)
         finally:self._visual_update=False
     def undo_formula(self):
+        if self.document.replay(False):
+            self.editor.setPlainText(self.document.text)
+            return
         if self.visual.ready and not self.source_active():self.visual.command('undo')
         else:self.editor.undo()
     def redo_formula(self):
+        if self.document.replay(True):
+            self.editor.setPlainText(self.document.text)
+            return
         if self.visual.ready and not self.source_active():self.visual.command('redo')
         else:self.editor.redo()
     def clear_formula(self):
         if self.visual.ready and not self.source_active():self.visual.command('selectAll');self.visual.command('deleteBackward')
         else:self.editor.clear()
+    def insert_to_word(self):
+        if not self.insert_result:
+            self.error('未配置 Word 回传通道');return
+        if not self.editor.toPlainText().strip():
+            self.error('请先输入公式');return
+        try:
+            Path(self.insert_result).write_text(self.editor.toPlainText(),encoding='utf-8')
+        except OSError as exc:
+            self.error('插入失败：'+str(exc));return
+        self.statusBar().showMessage('已插入到 Word，可继续编辑或关闭窗口')
     def build_editor_menu(self):
         menu=self.menuBar().addMenu('文件(&F)')
         for title,key,fn in [('新建','Ctrl+N',self.new_formula),('打开 LaTeX…','Ctrl+Shift+O',self.open_formula),('保存 LaTeX…','Ctrl+S',self.save_formula)]:
@@ -257,29 +302,64 @@ class MainWindow(QMainWindow):
         help_menu.addAction('作者信息',lambda:QMessageBox.information(self,'作者信息','作者：ZJL\nEMail：zjlchn@qq.com'))
         help_menu.addAction('编辑与粘贴说明',lambda:QMessageBox.information(self,'使用说明','点击公式直接输入；使用方向键移动，Tab 切换空位。\n顶部模板插入分数、根号、矩阵。矩阵内按 Enter 添加行。\n复制 Word 后在 Word 正文按 Ctrl+V，得到原生可编辑公式。\nLaTeX 源码区可导入复杂公式。关闭时自动保存草稿，下次启动恢复。'))
     def new_formula(self):
-        self.save_previous_draft();self.editor.clear();self.document_path=None
+        self.save_previous_draft();self.document=Document();self.editor.clear();self.document_path=None
     def save_previous_draft(self):
-        if self.editor.toPlainText().strip():save_draft(self.data_dir/'previous-draft.tex',self.editor.toPlainText())
-    def save_editor_draft(self):
-        save_draft(self.data_dir/'draft.tex',self.editor.toPlainText())
+        text=self.editor.toPlainText()
+        if not self.insert_mode and text.strip():
+            self.previous_slot.commit(text,force=True)
+
+    def save_slot(self,slot,text):
+        if not slot.loaded and slot.baseline is not None and text!=slot.text:
+            if QMessageBox.question(self,'保留旧稿','覆盖未加载的草稿？'+str(slot.path),
+                                    QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)!=QMessageBox.Yes:
+                return False
+        try:
+            slot.commit(text,confirmed=True)
+        except Conflict as exc:
+            if QMessageBox.question(self,'草稿冲突',str(exc)+'。另存本地内容？',
+                                    QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)!=QMessageBox.Yes:
+                return False
+            path,_=QFileDialog.getSaveFileName(self,'另存本地草稿','','LaTeX (*.tex)',options=QFileDialog.DontConfirmOverwrite)
+            if not path or Path(path).resolve()==slot.path.resolve():return False
+            if not self.write_text_file(Path(path),text):return False
+            slot.text=text
+        return True
+
+    def write_text_file(self,path,text):
+        expected=version(contents(path))
+        if expected is not None:
+            if QMessageBox.question(self,'覆盖文件','确认覆盖 '+str(path)+'？',QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)!=QMessageBox.Yes:
+                return False
+        save_text(path,text,expected)
+        return True
+
     def open_formula(self):
         path,_=QFileDialog.getOpenFileName(self,'打开 LaTeX 公式','','LaTeX (*.tex);;文本 (*.txt)')
         if path:
             value=Path(path).read_text(encoding='utf-8-sig');self.save_previous_draft()
-            self.editor.setPlainText(value);self.document_path=Path(path)
+            self.document=Document()
+            self.editor.setPlainText(value)
+            self.document.saved(self.document.snapshot())
+            self.document_path=Path(path)
     def save_formula(self):
-        path,_=QFileDialog.getSaveFileName(self,'保存 LaTeX 公式',str(self.document_path or '公式.tex'),'LaTeX (*.tex)')
+        path,_=QFileDialog.getSaveFileName(self,'保存 LaTeX 公式',str(self.document_path or '公式.tex'),'LaTeX (*.tex)',options=QFileDialog.DontConfirmOverwrite)
         if path:
             target=Path(path)
             if not target.suffix:target=target.with_suffix('.tex')
-            target.write_text(self.editor.toPlainText(),encoding='utf-8');self.document_path=target
+            receipt=self.document.snapshot()
+            if not self.write_text_file(target,receipt[2]):return
+            if not self.document.saved(receipt):return
+            self.document_path=target
             self.statusBar().showMessage('已保存：'+str(target))
     def editor_page(self):
         layout=self.page('公式编辑')
         layout.setContentsMargins(6,6,6,6);layout.setSpacing(5)
         self.symbol_panel=SymbolPanel(self);self.symbol_panel.selected.connect(self.insert_symbol);layout.addWidget(self.symbol_panel)
         self.editor=QPlainTextEdit();self.editor.setFont(QFont('Consolas',11));self.editor.setPlaceholderText('可在此输入或粘贴 LaTeX，自动同步到上方公式区');self.editor.setFixedHeight(120)
-        actions=self.buttons(layout,[('撤销',self.undo_formula),('重做',self.redo_formula),('清空',self.clear_formula),('换行',self.insert_line_break),('增列',self.insert_matrix_column),('复制 LaTeX',self.copy_latex),('复制 MathML（Word）',self.copy_current_word),('导出 DOCX（Word/WPS）',self.export_editor_word),('其他格式导出',self.export_formula)])
+        action_items=[('撤销',self.undo_formula),('重做',self.redo_formula),('清空',self.clear_formula),('换行',self.insert_line_break),('增列',self.insert_matrix_column),('复制 LaTeX',self.copy_latex),('复制 MathML（Word）',self.copy_current_word),('导出 DOCX（Word/WPS）',self.export_editor_word),('其他格式导出',self.export_formula)]
+        if self.insert_mode:
+            action_items.insert(0,('插入到 Word',self.insert_to_word))
+        actions=self.buttons(layout,action_items)
         self.size_button=QToolButton();self.size_button.setText('Tₜ 字号');self.size_button.setPopupMode(QToolButton.InstantPopup);self.size_button.setToolTip('为选中公式设置字号；未选中时插入空的字号命令，不添加字符')
         menu=QMenu(self.size_button)
         for label,command,points in SIZES:
@@ -389,7 +469,8 @@ class MainWindow(QMainWindow):
             self.export_image(path,latex)
         else:
             data=mathml_document(formula_blocks(latex),self.settings.values['font']) if suffix=='.mml' else omml_document(formula_blocks(latex),self.settings.values['font']) if suffix=='.xml' else latex
-            path.write_text(data,encoding='utf-8')
+            if suffix=='.tex':self.write_text_file(path,data)
+            else:path.write_text(data,encoding='utf-8')
     def write_svg(self,path,value):
         if not value:self.error('预览未成功渲染');return
         path.write_text(value,encoding='utf-8')
@@ -436,6 +517,7 @@ class MainWindow(QMainWindow):
         self.ocr_preview.editor.initialized.connect(lambda:self.ocr_preview.editor.zoom(round(16*self.settings.values['editor_zoom']/100)))
         layout.addWidget(QLabel('LaTeX 识别结果（与右侧公式双向同步）'))
         self.ocr_result=QPlainTextEdit(); self.ocr_result.setPlaceholderText('识别结果可在这里校正'); layout.addWidget(self.ocr_result,1)
+        self.ocr_result.textChanged.connect(lambda:self.review.change(self.ocr_result.toPlainText()))
         self.ocr_result.textChanged.connect(lambda:self.ocr_preview.set_source(self.ocr_result.toPlainText()))
         self.ocr_preview.sourceEdited.connect(self.ocr_visual_changed)
         self.ocr_info=QLabel('多行公式可分别校正，再复制 MathML 或导出 DOCX。'); layout.addWidget(self.ocr_info)
@@ -451,29 +533,52 @@ class MainWindow(QMainWindow):
         self.ocr_result.clear();self.ocr_preview.set_source('')
         self.ocr_info.setText('识别结果已清空，原图保留，可重新识别或输入公式。')
     def ocr_visual_changed(self,value):
+        self.review.change(value)
         self.ocr_result.blockSignals(True)
         try:self.ocr_result.setPlainText(value)
         finally:self.ocr_result.blockSignals(False)
     def set_image(self,image):
         if self.worker is not None and self.worker.isRunning():
             self.error('已有任务正在处理，请等待完成后再更换图片');return False
-        self.image=normalize_image(image); out=io.BytesIO(); self.image.save(out,format='PNG'); pix=QPixmap(); pix.loadFromData(out.getvalue()); self.image_view.setPixmap(pix.scaled(950,240,Qt.KeepAspectRatio,Qt.SmoothTransformation)); self.tabs.setCurrentIndex(1)
+        self.image = normalize_image(image)
+        self.review=Document()
+        preview = self.image
+        if preview.width > 950 or preview.height > 240:
+            scale = min(950 / preview.width, 240 / preview.height)
+            size = (max(1, round(preview.width * scale)), max(1, round(preview.height * scale)))
+            preview = preview.resize(size, Image.Resampling.LANCZOS, reducing_gap=2)
+        self.image_view.setPixmap(QPixmap.fromImage(ImageQt(preview)))
+        self.tabs.setCurrentIndex(1)
         self.ocr_result.clear();self.ocr_info.setText('图片已更新，请识别后校正结果。')
         return True
     def open_image(self):
         p,_=QFileDialog.getOpenFileName(self,'打开图片','','图片 (*.png *.jpg *.jpeg *.bmp *.webp)')
         if p:
-            with Image.open(p) as im:self.set_image(im.copy())
+            with Image.open(p) as im:self.set_image(im)
     def paste_image(self):
         if self.worker is not None and self.worker.isRunning():
             self.error('已有任务正在处理，请等待完成后再粘贴图片');return
         q=QApplication.clipboard().image()
         if q.isNull(): raise ValueError('剪贴板中没有图片')
-        from PySide6.QtCore import QBuffer,QIODevice
-        out=QByteArray(); buf=QBuffer(out);buf.open(QIODevice.WriteOnly);q.save(buf,'PNG');self.set_image(Image.open(io.BytesIO(bytes(out))))
-        self.ocr_result.clear()
-        self.run_ocr()
+        if q.width() * q.height() > 40_000_000:
+            raise ValueError('图片超过 4000 万像素，请裁剪后再试')
+        q = q.convertToFormat(QImage.Format_RGBA8888)
+        image = Image.frombytes('RGBA', (q.width(), q.height()), q.constBits(),
+                                'raw', 'RGBA', q.bytesPerLine())
+        if self.set_image(image):
+            self.run_ocr()
     def eventFilter(self,watched,event):
+        if event.type() in (QEvent.ShortcutOverride,QEvent.KeyPress) and self.tabs.currentIndex()==0:
+            if isinstance(watched,QWidget) and (watched is self.editor or self.editor.isAncestorOf(watched)
+                    or watched is self.visual or self.visual.isAncestorOf(watched)):
+                undo=event.matches(QKeySequence.Undo)
+                redo=event.matches(QKeySequence.Redo)
+                if (undo and self.document.at_boundary(False)) or (redo and self.document.at_boundary(True)):
+                    if event.type()==QEvent.KeyPress:
+                        if undo:self.undo_formula()
+                        else:self.redo_formula()
+                    event.accept()
+                    return True
         if event.type() in (QEvent.ShortcutOverride,QEvent.KeyPress) and self.tabs.currentIndex()==1:
             if isinstance(watched,QWidget) and (watched is self or self.isAncestorOf(watched)) and event.matches(QKeySequence.Paste):
                 mime=QApplication.clipboard().mimeData()
@@ -482,6 +587,7 @@ class MainWindow(QMainWindow):
                     event.accept();return True
         return super().eventFilter(watched,event)
     def start_capture(self):
+        if self.closed:return
         if self.worker is not None and self.worker.isRunning():self.error('已有任务正在处理，请等待完成后再截图');return
         if getattr(self,'capture_pending',False) or self.capture is not None:return
         self.capture_pending=True; self.capture_image=False
@@ -520,7 +626,25 @@ class MainWindow(QMainWindow):
             folder=str(resolve_model_dir(self.settings.values['model_dir']))
             if multi: return '\n\n'.join(r['latex'] for r in recognize_many(image,device,folder))
             return recognize(image,device,folder)
-        self.background(work,self.show_ocr_result)
+        if self.worker is not None and self.worker.isRunning():
+            self.error('已有任务正在处理，请稍候');return
+        token=self.begin_recognition()
+        self.background(work,lambda result:self.finish_recognition(token,result))
+
+    def begin_recognition(self):
+        self.recognition_id+=1
+        return self.recognition_id,self.review.snapshot()
+
+    def finish_recognition(self,token,text):
+        task,start=token
+        current=self.review.snapshot()
+        if self.closed or task!=self.recognition_id or current[0]!=start[0]:return
+        if current!=start and text!=self.review.text:
+            response=QMessageBox.question(self,'保留人工校正','识别期间内容已修改。采用以下结果？\n'+text,
+                                          QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)
+            if response!=QMessageBox.Yes or self.closed or task!=self.recognition_id or current!=self.review.snapshot():return
+        self.show_ocr_result(text)
+
     def show_ocr_result(self,text):
         self.ocr_result.setPlainText(text)
         try:
@@ -535,13 +659,27 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(message,15000)
     def use_ocr(self):
         text=self.ocr_text('送入编辑器')
-        if text is None:return
-        self.editor.setPlainText(text);self.tabs.setCurrentIndex(0)
+        if not text or not text.strip():
+            self.statusBar().showMessage('没有可送入的识别结果',5000)
+            return
+        before=self.document.snapshot()
+        review=self.review.snapshot()
+        if before[2]==text:
+            self.tabs.setCurrentIndex(0)
+            return
+        if before[2].strip():
+            answer=QMessageBox.question(self,'替换公式','用识别结果替换当前公式？可撤销。',
+                                        QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)
+            if answer!=QMessageBox.Yes or self.closed:return
+            if before!=self.document.snapshot() or review!=self.review.snapshot():return
+        self.document.replace(text)
+        self.editor.setPlainText(text)
+        self.tabs.setCurrentIndex(0)
     def export_ocr(self):
         text=self.ocr_text('导出')
         if text is None:return
-        p,_=QFileDialog.getSaveFileName(self,'保存识别结果','','LaTeX (*.tex)')
-        if p:Path(p).write_text(text,encoding='utf-8')
+        p,_=QFileDialog.getSaveFileName(self,'保存识别结果','','LaTeX (*.tex)',options=QFileDialog.DontConfirmOverwrite)
+        if p:self.write_text_file(Path(p),text)
     def ocr_text(self,action):
         return self.ocr_result.toPlainText()
     def ocr_formulas(self,action):
@@ -581,31 +719,51 @@ class MainWindow(QMainWindow):
         self.settings_center.diagnosticsRequested.connect(lambda:self.guard(self.show_diagnostics))
         self.settings_center.dataRequested.connect(lambda:self.guard(self.open_data_directory))
         self.settings_center.helpRequested.connect(lambda:self.guard(self.open_manual))
+        self.settings_center.registerWordRequested.connect(lambda:self.guard(self.register_word_addin))
         for quick,central in [(self.device,self.settings_center.device)]:
             quick.currentTextChanged.connect(central.setCurrentText);central.currentTextChanged.connect(quick.setCurrentText)
         self.multi.toggled.connect(self.settings_center.auto_multiline.setChecked);self.settings_center.auto_multiline.toggled.connect(self.multi.setChecked)
+    def register_word_addin(self):
+        import winreg
+        vsto=self._locate_addin_vsto()
+        if vsto is None:
+            raise ValueError('未找到 Word 加载项（FormulaStudio.WordAddin.vsto 与 .dll）。请先构建加载项或使用完整安装包。')
+        manifest='file:///'+str(vsto.resolve()).replace('\\','/')+'|vstolocal'
+        key_path=r'Software\Microsoft\Office\Word\Addins\FormulaStudio.WordAddin'
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER,key_path) as key:
+            winreg.SetValueEx(key,'FriendlyName',0,winreg.REG_SZ,'Formula Studio 公式工具')
+            winreg.SetValueEx(key,'Description',0,winreg.REG_SZ,'LaTeX 与 Word 原生公式互转')
+            winreg.SetValueEx(key,'LoadBehavior',0,winreg.REG_DWORD,3)
+            winreg.SetValueEx(key,'Manifest',0,winreg.REG_SZ,manifest)
+        self.statusBar().showMessage('已在 Word 中注册加载项，请重启 Word 生效。')
+        QMessageBox.information(self,'注册成功','已注册 Word 加载项。\n\n请完全退出并重新打开 Word，即可看到“公式”选项卡。\n\n清单：'+manifest)
+    def _locate_addin_vsto(self):
+        root=install_root();candidates=[root/'Addin']
+        cur=root
+        for _ in range(4):
+            candidates.append(cur/'addin'/'FormulaStudio.WordAddin'/'bin'/'Release')
+            cur=cur.parent
+        for folder in candidates:
+            vsto=folder/'FormulaStudio.WordAddin.vsto'
+            if vsto.is_file() and (folder/'FormulaStudio.WordAddin.dll').is_file():
+                return vsto
+        return None
     def save_settings(self):
         previous=self.settings.values.copy()
-        values=self.settings_center.values();family=values['font']
+        from app.settings import validate_fields,commit_settings
+        values=validate_fields(self.settings_center.values());family=values['font']
         if family!=previous['font']:validate_math_font(family)
         if not values['model_dir']:raise ValueError('模型目录不能为空')
         model_path=Path(values['model_dir']).expanduser()
         if not model_path.is_absolute():model_path=install_root()/model_path
         values['model_dir']=str(model_path.resolve())
         office=values['office_xsl_dir']
-        if office and not (Path(office)/'MML2OMML.XSL').is_file():raise ValueError('指定Office目录中未找到MML2OMML.XSL')
-        try:values['hotkey']=hotkey.normalize(values['hotkey'])
-        except ValueError as exc:raise ValueError('截图快捷键无效：'+str(exc))
-        hotkey_detail=''
-        if values['hotkey']!=self.hotkey_text or values['hotkey_force']!=bool(previous['hotkey_force']):
-            ok,hotkey_detail=self.apply_hotkey(values['hotkey'],values['hotkey_force'])
-            if not ok:
-                self.apply_hotkey(previous['hotkey'],previous['hotkey_force'])
-                raise ValueError(hotkey_detail+'。可勾选“被占用时强制占用”后重试，或改用其他组合键。')
+        try:hotkey_detail=commit_settings(self.settings,values,self.apply_hotkey,self.hotkey_text)
+        except OSError as exc:
+            self.settings_center.set_hotkey_status(str(exc),True)
             self.update_capture_button()
-        self.settings.values.update(values)
-        try:self.settings.save()
-        except Exception:self.settings.values=previous;raise
+            raise
+        self.update_capture_button()
         configure_office_directory(office);self.source_group.setChecked(values['show_source'])
         pixels=round(16*values['editor_zoom']/100);self.visual.zoom(pixels);self.ocr_preview.editor.zoom(pixels)
         self.settings_center.set_hotkey_status(f'已启用：{self.hotkey_text}'+(f'；{hotkey_detail}。' if hotkey_detail else '；系统注册成功。'))
@@ -621,17 +779,51 @@ class MainWindow(QMainWindow):
         if not path.is_file():raise ValueError('未找到离线说明书，请检查安装是否完整')
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
     def nativeEvent(self,eventType,message):
-        if self.hotkey:
+        if self.hotkey or self.capture_message:
             from ctypes.wintypes import MSG
             msg=MSG.from_address(int(message))
-            if msg.message==0x0312 and msg.wParam==self.hotkey_id: QTimer.singleShot(0,self.start_capture);return True,0
+            registered = self.hotkey and msg.message == hotkey.WM_HOTKEY and msg.wParam == self.hotkey_id
+            forwarded = self.capture_message and msg.message == self.capture_message
+            if registered or (forwarded and (msg.wParam, msg.lParam) == hotkey.parse(self.hotkey_text)):
+                self.capture_shortcut.emit()
+                return True,0
         return super().nativeEvent(eventType,message)
+    def _confirm_close_insert(self):
+        if not self.editor.toPlainText().strip():
+            return True
+        if not self.settings.values.get('insert_close_confirm',True):
+            return True
+        box=QMessageBox(self);box.setWindowTitle('插入公式');box.setIcon(QMessageBox.Question)
+        box.setText('关闭后会把当前公式插入到 Word 光标处。\n确定关闭吗？')
+        check=QCheckBox('下次不再提示');box.setCheckBox(check)
+        ok=box.addButton('插入并关闭',QMessageBox.AcceptRole);box.addButton('取消',QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is ok:
+            if check.isChecked():
+                self.settings.values['insert_close_confirm']=False
+                try:self.settings.save()
+                except OSError:pass
+            return True
+        return False
     def closeEvent(self,event):
         if self.worker is not None and self.worker.isRunning():
             self.error('识别任务正在运行，请等待完成后退出');event.ignore();return
+        if self.insert_mode:
+            if not self._confirm_close_insert():
+                event.ignore();return
+            if self.insert_result:
+                try:
+                    Path(self.insert_result).write_text(self.editor.toPlainText(),encoding='utf-8')
+                except OSError as exc:
+                    self.error('公式写回失败：'+str(exc));event.ignore();return
+            self.closed=True;self.timer.stop();self.source_timer.stop()
+            self.visual.stop();self.web.stop()
+            QApplication.instance().removeEventFilter(self)
+            QApplication.instance().focusChanged.disconnect(self.editor_focus_changed)
+            event.accept();return
         try:
-            self.save_editor_draft()
-            save_draft(self.data_dir/'ocr_draft.tex',self.ocr_result.toPlainText())
+            if not self.save_slot(self.edit_slot,self.editor.toPlainText()) or not self.save_slot(self.ocr_slot,self.ocr_result.toPlainText()):
+                event.ignore();return
         except OSError as exc:
             self.error('草稿保存失败，窗口将保留，请另存公式后重试：'+str(exc));event.ignore();return
         self.tray.hide()

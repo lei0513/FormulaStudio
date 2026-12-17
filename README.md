@@ -1,6 +1,4 @@
-# Formula Studio V2.5.5
-
-[V2.5.7 工程文档与验收记录](docs/V2.5.7-工程文档.md)
+# Formula Studio V2.5.7
 
 作者：ZJL　EMail：zjlchn@qq.com
 
@@ -12,9 +10,9 @@ Windows 本地公式编辑、图片识别与 Word 原生公式转换工具。原
 
 ## 启动和交付
 
-推荐使用 `dist/交付包` 中的离线安装程序。无需安装 Python，已包含 Pix2Text 识别模型、CUDA 12.8 运行库、公式编辑组件及离线说明书；安装后约 3.4 GB。也可解压便携 ZIP，双击文件夹中的 **FormulaStudio.exe**；必须保留同目录的 `_internal` 和 `models` 文件夹。
+推荐使用 `dist/交付包-2.5.7` 中的 2.5.7离线安装程序，或解压同目录的 `FormulaStudio-2.5.7-Windows-x64-Portable.zip`。无需安装 Python，已包含 Pix2Text 识别模型、CUDA 12.8 运行库、公式编辑组件、Word 加载项和离线说明书，安装后约 3.7 GiB。也可直接运行 `dist/2.5.7/FormulaStudio/FormulaStudio.exe`，并保留完整目录。
 
-最终源码包：`dist/FormulaStudio-V2.5.5-final-source.zip`，包含构建配置、安装脚本和逐文件 SHA-256 清单，不包含开发环境、模型、个人设置和草稿。旧版 V2.5.3、V2.1.0 源码包保留供回溯。
+最终源码包：`dist/FormulaStudio-V2.5.7-final-source.zip`，包含构建配置、安装脚本和逐文件 SHA-256 清单，不包含开发环境、模型、个人设置和草稿。旧版 V2.5.3、V2.1.0 源码包保留供回溯。
 
 独立软件的设置、草稿与日志存放于 `%LOCALAPPDATA%/FormulaStudio`；卸载保留用户数据。源代码运行仍可使用“启动程序.bat”，开发环境安装步骤见原有批处理。源码模式数据在本工程 `data` 目录，日志在该数据目录的 `logs` 子目录。
 
@@ -22,7 +20,9 @@ Windows 本地公式编辑、图片识别与 Word 原生公式转换工具。原
 
 Word 原生 RTF、OMML 和 DOCX 转换需要本机 Office 的 MML2OMML.XSL，或在设置中心指定合法取得的转换组件目录，程序不分发 Office 文件。兼容目标为 Windows 10（2004 及以上）/11 x64、Word 2013+；具体实测范围见 `docs/独立软件兼容性与交付报告.md`。
 
-完整说明书位于 `assets/help/index.html` 和 `docs/FormulaStudio-2.5.5-使用说明书.pdf`（PDF 由 `tools/render_manual.py` 渲染，文件名版本取自 `docs/版本与验证基线.json` 的 `manual_version`），安装后也可通过帮助菜单或设置中心打开。
+本版单独使用 `dist/交付包-2.5.7`，上一版交付文件保持原位置。
+
+完整说明书位于 `assets/help/index.html` 和 `docs/FormulaStudio-2.5.7-使用说明书.pdf`（PDF 由 `tools/render_manual.py` 渲染，文件名版本取自 `docs/版本与验证基线.json` 的 `manual_version`），安装后也可通过帮助菜单或设置中心打开。
 
 ## 公式编辑
 
@@ -43,6 +43,10 @@ Word 原生 RTF、OMML 和 DOCX 转换需要本机 Office 的 MML2OMML.XSL，或
 
 ## Word复制与导出
 
+Word 的「公式」选项卡提供插入公式、选区 LaTeX 转公式和公式转 LaTeX，三个命令的名称上方各有公式图标。图片识别和区域截图在桌面版完成，校正后可复制到 Word。
+
+桌面编辑器打开时，按截图快捷键会先隐藏编辑器，再显示截图选区。Word 引擎占用同一快捷键时，也会把截图交给桌面编辑器。
+
 点击“复制 MathML（Word）”后在Word正文按Ctrl+V，得到原生可编辑公式；也可导出DOCX。编辑页Ctrl+Shift+W复制Word公式，Ctrl+Shift+L复制LaTeX。
 
 矩阵及显式自适应括号保留增高结构；普通lim和operatorname*{lim}保留下方条件；默认求和与乘积使用上下限，显式nolimits和textstyle仍使用侧标。空位导出为可见方框，编辑源码仍保留可填写空位。结构错误和不支持的命令会报错，保留原剪贴板。
@@ -51,7 +55,7 @@ Word字体默认Cambria Math；设置影响结构化导出与Word复制。MathLi
 
 ## 内容恢复
 
-正常退出时，编辑页和识别页代码分别原子保存到 `data/draft.tex`、`data/ocr_draft.tex`，下次启动恢复。保存失败时窗口保留。损坏编码的草稿备份为 `*.invalid-*.tex`。
+正常退出时只提交有变化的草稿。已有不同版本时可另存或取消。编辑页和识别页分别原子保存到 `data/draft.tex`、`data/ocr_draft.tex`，下次启动恢复。保存失败时窗口保留。损坏编码的草稿备份为 `*.invalid-*.tex`。
 
 新建或打开其他公式前，上一份非空编辑内容保存在 `data/previous-draft.tex`，可通过文件菜单重新打开。这些都是单份恢复文件，不是完整历史记录；重要内容请另存为LaTeX或DOCX。原始图片不随草稿保存。
 
@@ -59,7 +63,7 @@ Word字体默认Cambria Math；设置影响结构化导出与Word复制。MathLi
 
 `docs/独立软件兼容性与交付报告.md` 记录交付范围与实测边界；`docs/版本与验证基线.json` 声明当前产品版本与最近一次完整验证版本，`tools/finalize_delivery.py` 会用两者交叉校验，版本号不一致时直接失败。`docs/最终版复核报告.md` 和其他 V2.0.x 文件为历史过程记录。
 
-V2.5.5 已用当前源码重新构建 EXE、安装器与便携包，并重跑 Word 原生公式、CPU/CUDA 识别、缩放与安装卸载实测。相对 V2.5.3 的本轮改动：区域截图快捷键改为 Ctrl+Alt+Z，首次启动检测占用并提示进入设置（可改用其他组合键或勾选“强制占用”，以底层键盘钩子拦截同名快捷键）；热键与按钮截图统一为隐藏主窗口、截图后恢复；截图完成即自动识别。CUDA 运行库结论见上一节：onnxruntime-gpu 1.23.2 仍需要 CUDA 12 运行库与 cuDNN 9，但已随包提供，用户无需安装 CUDA Toolkit。历史实测记录见 `docs/V2.5.0-CUDA实测.json` 与 `docs/V2.5.0-源码自测.json`，本轮结果见 `docs/正式EXE完整自测.json`、`docs/正式EXE-CUDA自测.json` 与 `docs/安装卸载实测.json`，汇总说明见独立软件报告。Windows 11、其他 Office 版本、全新系统和 WPS 尚未实测。
+V2.5.7 增加设置冲突检查、草稿保护、识别结果替换确认和撤销，过滤过期回调。源码包包含 Word 加载项工程及构建脚本。2.5.5 的兼容性与实测数据保留为历史记录，2.5.7 的验证范围见兼容性与交付报告。
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -85,10 +89,16 @@ Pix2Text-MFR-1.5 模型卡标注 MIT。再分发及商业用途前请核对 `ass
 在已有运行环境中安装 `requirements-build.txt`，执行 PyInstaller 后暂存离线资源，再用 Inno Setup 6 编译安装器：
 
 ```powershell
-.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean FormulaStudio.spec
+$releaseVersion = .\.venv\Scripts\python.exe -c "from app import __version__; print(__version__)"
 .\.venv\Scripts\python.exe tools/render_manual.py
+& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --distpath "dist/$releaseVersion" --workpath "build/$releaseVersion/pyinstaller" FormulaStudio.spec
+$env:FORMULA_STUDIO_DIST = (Resolve-Path "dist/$releaseVersion/FormulaStudio").Path
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File addin/build.ps1 -CreateCertificate
+$releaseAddin = (Resolve-Path 'addin/FormulaStudio.WordAddin/bin/Release').Path
+$desktopAddin = New-Item -ItemType Directory -Force (Join-Path $env:FORMULA_STUDIO_DIST 'Addin')
+Get-ChildItem $releaseAddin -File | Where-Object Extension -In '.dll','.vsto','.manifest' | Copy-Item -Destination $desktopAddin.FullName
 .\.venv\Scripts\python.exe tools/stage_standalone.py
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" 'installer/FormulaStudio.iss'
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" "/DAddinBuild=$releaseAddin" 'installer/FormulaStudio.iss'
 .\.venv\Scripts\python.exe tools/package_portable.py
 .\.venv\Scripts\python.exe tools/verify_final_word.py
 .\.venv\Scripts\python.exe tools/finalize_delivery.py

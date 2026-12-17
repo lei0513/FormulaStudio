@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QWidget,QVBoxLayout,QFormLayout,QComboBox,QLineEdi
 from app.ocr.service import cuda_ready
 
 class SettingsCenter(QWidget):
-    saveRequested=Signal();diagnosticsRequested=Signal();dataRequested=Signal();helpRequested=Signal()
+    saveRequested=Signal();diagnosticsRequested=Signal();dataRequested=Signal();helpRequested=Signal();registerWordRequested=Signal()
     def __init__(self,values,parent=None):
         super().__init__(parent);layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         self.font=QComboBox();self.font.setEditable(True);self.font.addItems(['Cambria Math','Latin Modern Math','STIX Two Math']);self.font.setCurrentText(values['font']);form.addRow('Word / 结构化导出数学字体',self.font)
@@ -26,7 +26,7 @@ class SettingsCenter(QWidget):
         self.office_dir=QLineEdit(values['office_xsl_dir']);self.office_dir.setPlaceholderText('留空自动查找Office；填写包含MML2OMML.XSL的目录');form.addRow('Office转换文件目录',self.office_dir)
         self.status=QLabel('显示字体与Word字体可能不同；缺少Office不影响本地编辑和OCR。');self.status.setWordWrap(True);layout.addWidget(self.status)
         row=QHBoxLayout();layout.addLayout(row)
-        for title,signal in [('保存设置',self.saveRequested),('环境诊断',self.diagnosticsRequested),('打开用户数据目录',self.dataRequested),('离线使用说明书',self.helpRequested)]:
+        for title,signal in [('保存设置',self.saveRequested),('环境诊断',self.diagnosticsRequested),('注册 Word 加载项',self.registerWordRequested),('打开用户数据目录',self.dataRequested),('离线使用说明书',self.helpRequested)]:
             button=QPushButton(title);button.clicked.connect(signal.emit);row.addWidget(button)
         self.diagnostic=QPlainTextEdit();self.diagnostic.setReadOnly(True);self.diagnostic.setPlaceholderText('点击“环境诊断”检查版本、路径、离线资源、模型和Office转换组件。');layout.addWidget(self.diagnostic,1)
 

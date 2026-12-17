@@ -8,6 +8,22 @@ from app.ocr.service import segment_image, recognize,normalize_image
 from PIL import Image, ImageDraw
 
 class ServiceTests(unittest.TestCase):
+    def test_cuda_session_fallback_is_reused_until_unload(self):
+        self.addCleanup(service.unload)
+        self.addCleanup(service.clear_notices)
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory)/service.MODEL
+            model.mkdir()
+            (model/'config.json').write_text('{}', encoding='utf-8')
+            with patch.object(service, 'resolve_device', return_value='cuda'), patch.object(
+                    service, '_load', return_value=(None, None, None, {}, 'cpu')) as load:
+                self.assertEqual([service.prepare('cuda', directory) for _ in range(3)], ['cpu'] * 3)
+                load.assert_called_once()
+                self.assertTrue(any('自动改用 CPU' in notice for notice in service.pop_notices()))
+                service.unload()
+                self.assertEqual(service.prepare('cuda', directory), 'cpu')
+                self.assertEqual(load.call_count, 2)
+
     def test_settings_persist(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'s.json'; s=Settings(p); s.values['device']='cpu'; s.save()

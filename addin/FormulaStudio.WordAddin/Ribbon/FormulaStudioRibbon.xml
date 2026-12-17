@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="OnRibbonLoad">
+  <ribbon>
+    <tabs>
+      <tab id="FormulaStudio.Tab" label="公式" insertAfterMso="TabView">
+        <group id="FormulaStudio.GroupInsert" label="插入">
+          <button id="FormulaStudio.BtnInsertFormula" label="插入公式" size="large" getImage="OnGetFormulaImage"
+                  screentip="打开公式编辑器，输入后插入到光标处"
+                  supertip="像 Word 自带公式那样，输入 LaTeX 后直接在当前光标位置插入可继续编辑的 Word 原生公式"
+                  onAction="OnInsertFormula" />
+          <button id="FormulaStudio.BtnLatexToFormula" label="选区 LaTeX 转公式" size="large" getImage="OnGetFormulaImage"
+                  screentip="把选中的 LaTeX 转成 Word 原生公式"
+                  supertip="支持 $...$、$$...$$、\(...\)、\[...\] 或裸 LaTeX，逐条替换为可继续编辑的公式"
+                  onAction="OnLatexToFormula" />
+          <button id="FormulaStudio.BtnFormulaToLatex" label="公式转 LaTeX" size="large" getImage="OnGetFormulaImage"
+                  getEnabled="OnGetInsertEnabled"
+                  screentip="把选中的 Word 公式转成 LaTeX 文本"
+                  supertip="读取选区的 OMML 并转换为 LaTeX，替换选中内容"
+                  onAction="OnFormulaToLatex" />
+        </group>
+        <group id="FormulaStudio.GroupTools" label="工具">
+          <labelControl id="FormulaStudio.EngineLabel" getLabel="OnGetEngineLabel" />
+          <button id="FormulaStudio.BtnEngineStatus" label="引擎状态" onAction="OnEngineStatus" />
+          <button id="FormulaStudio.BtnSettings" label="打开设置" onAction="OnOpenSettings" />
+          <button id="FormulaStudio.BtnDiagnostics" label="环境诊断" onAction="OnDiagnostics" />
+          <button id="FormulaStudio.BtnRepair" label="修复加载项" onAction="OnRepair"
+                  screentip="重写 LoadBehavior 并清理 Word 禁用列表" />
+          <button id="FormulaStudio.BtnAbout" label="关于" onAction="OnAbout" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

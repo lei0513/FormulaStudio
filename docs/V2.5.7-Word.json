@@ -1,0 +1,5 @@
+{
+  "version": "2.5.7",
+  "passed": false,
+  "error": "Word.Application 已被其他程序占用：未知程序。请退出 WPS 等程序后重试。"
+}

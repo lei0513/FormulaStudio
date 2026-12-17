@@ -9,6 +9,8 @@ MOD_SHIFT=0x0004
 MOD_WIN=0x0008
 MOD_NOREPEAT=0x4000
 ERROR_HOTKEY_ALREADY_REGISTERED=1409
+WM_HOTKEY = 0x0312
+_CAPTURE_MESSAGE = 'FormulaStudio.DesktopCapture.v1'
 _MODIFIERS=(('ctrl','Ctrl',MOD_CONTROL),('control','Ctrl',MOD_CONTROL),('alt','Alt',MOD_ALT),('shift','Shift',MOD_SHIFT),('win','Win',MOD_WIN),('meta','Win',MOD_WIN))
 _ORDER=(('Ctrl',MOD_CONTROL),('Alt',MOD_ALT),('Shift',MOD_SHIFT),('Win',MOD_WIN))
 
@@ -68,6 +70,71 @@ def unregister(hwnd,hotkey_id):
     except OSError:return
     user32.UnregisterHotKey.argtypes=[wintypes.HWND,ctypes.c_int]
     user32.UnregisterHotKey(hwnd,int(hotkey_id))
+
+def _window_property(role, text):
+    modifiers, key = parse(text)
+    return f'{_CAPTURE_MESSAGE}.{role}.{modifiers}.{key}'
+
+def mark_capture_window(hwnd, role, text, enabled):
+    """Advertise the window's capture shortcut for the other Formula Studio process."""
+    if sys.platform != 'win32':
+        return
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL('user32')
+    name = _window_property(role, text)
+    if enabled:
+        user32.SetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.HANDLE]
+        user32.SetPropW(hwnd, name, 1)
+    else:
+        user32.RemovePropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
+        user32.RemovePropW.restype = wintypes.HANDLE
+        user32.RemovePropW(hwnd, name)
+
+def _capture_windows(role, text):
+    if sys.platform != 'win32':
+        return []
+    from ctypes import wintypes
+    import win32gui
+    user32 = ctypes.WinDLL('user32')
+    user32.GetPropW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
+    user32.GetPropW.restype = wintypes.HANDLE
+    name = _window_property(role, text)
+    windows = []
+
+    def collect(hwnd, _):
+        if user32.GetPropW(hwnd, name):
+            windows.append(hwnd)
+        return True
+
+    win32gui.EnumWindows(collect, None)
+    return windows
+
+def capture_message():
+    if sys.platform != 'win32':
+        return 0
+    import win32gui
+    return win32gui.RegisterWindowMessage(_CAPTURE_MESSAGE)
+
+def engine_owns_shortcut(text):
+    return bool(_capture_windows('engine', text))
+
+def forward_capture_to_desktop(text):
+    windows = _capture_windows('desktop', text)
+    if not windows:
+        return False
+    import pywintypes
+    import win32gui
+    foreground = win32gui.GetForegroundWindow()
+    windows.sort(key=lambda hwnd: (hwnd == foreground, win32gui.IsWindowVisible(hwnd)), reverse=True)
+    message = capture_message()
+    modifiers, key = parse(text)
+    for hwnd in windows:
+        try:
+            win32gui.PostMessage(hwnd, message, modifiers, key)
+            return True
+        except pywintypes.error:
+            continue
+    return False
 
 class ForcedHotkey:
     """Swallow the combo with a low-level keyboard hook when RegisterHotKey is taken.

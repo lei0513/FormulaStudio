@@ -13,19 +13,6 @@ TEMPLATE_HEADINGS={'常用公式':'x+y=z','矩阵':'|a b|','初中':'a²+b²=c²
 class HoverMenuButton(QToolButton):
     def __init__(self,parent=None):
         super().__init__(parent);self.setPopupMode(QToolButton.InstantPopup)
-        self.hover_timer=QTimer(self);self.hover_timer.setSingleShot(True);self.hover_timer.setInterval(0)
-        self.hover_timer.timeout.connect(self.open_menu)
-    def enterEvent(self,event):
-        super().enterEvent(event)
-        if self.menu() is not None:self.hover_timer.start()
-    def leaveEvent(self,event):
-        self.hover_timer.stop();super().leaveEvent(event)
-    def open_menu(self):
-        menu=self.menu()
-        if menu is None or menu.isVisible() or not self.isVisible() or not self.isEnabled():return
-        popup=QApplication.activePopupWidget()
-        if popup is not None and popup is not menu:popup.close()
-        self.showMenu()
 
 class SymbolPanel(QTabWidget):
     selected=Signal(str,str)
@@ -46,14 +33,6 @@ class SymbolPanel(QTabWidget):
                 button.setStyleSheet('QToolButton{background:white;border:1px solid #d6deeb;border-radius:4px;padding:3px} QToolButton:hover{background:#e7efff;color:#164db5}')
                 menu=self.create_menu(category,groups,button);button.setMenu(menu);row.addWidget(button);self.category_buttons.append(button)
             row.addStretch();scroll.setWidget(content);self.addTab(scroll,title)
-        QApplication.instance().installEventFilter(self)
-    def eventFilter(self,watched,event):
-        if event.type()==QEvent.MouseMove:
-            point=event.globalPosition().toPoint()
-            for button in self.category_buttons:
-                if button.isVisible() and button.isEnabled() and button.rect().contains(button.mapFromGlobal(point)):
-                    button.hover_timer.start();break
-        return super().eventFilter(watched,event)
     def create_menu(self,category,groups,parent):
         menu=QMenu(parent);action=QWidgetAction(menu);scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setFrameShape(QScrollArea.NoFrame)
         content=QWidget();layout=QVBoxLayout(content);layout.setContentsMargins(9,9,9,9)

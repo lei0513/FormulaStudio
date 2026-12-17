@@ -17,6 +17,6 @@ def loaded(ok):
     QTimer.singleShot(300,lambda:view.page().printToPdf(str(target),QPageLayout(QPageSize(QPageSize.A4),QPageLayout.Portrait,__import__('PySide6').QtCore.QMarginsF(17,17,17,17))))
 def finished(path,ok):result['ok']=ok;view.close();app.quit()
 view.loadFinished.connect(loaded);view.page().pdfPrintingFinished.connect(finished)
-view.setUrl(QUrl.fromLocalFile(str(root/'assets/help/index.html')));QTimer.singleShot(30000,app.quit);app.exec()
+view.setUrl(QUrl.fromLocalFile(str(root/'assets/help/index.html')));QTimer.singleShot(120000,app.quit);app.exec()
 assert result['ok'],'Manual PDF generation failed'
 print(target)
